@@ -1263,7 +1263,7 @@ func uncertainNotes(matches []preset.Match) string {
 	return strings.Join(notes, "\n\n")
 }
 
-// eslintResidue reports the six dharness/* severities and the RulesPackage
+// eslintResidue reports the seven dharness/* severities and the RulesPackage
 // plugin declaration a repository adopted before this change still carries
 // in doctor.config.json, left behind by the mechanism this version retires
 // (design decision 8) — entries found, the path they were found in, and why

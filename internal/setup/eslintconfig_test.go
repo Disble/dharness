@@ -56,7 +56,7 @@ func TestOwnedEslintConfigWithNoLayersHasOnlyThePluginParam(t *testing.T) {
 }
 
 // TestOwnedEslintConfigRendersEverySeverityFromDefaultSeverity proves the
-// six rules are rendered from the same DefaultSeverity function
+// seven rules are rendered from the same DefaultSeverity function
 // doctorConfigStep used, not a second, divergent copy of the values.
 func TestOwnedEslintConfigRendersEverySeverityFromDefaultSeverity(t *testing.T) {
 	root := t.TempDir()
@@ -72,6 +72,29 @@ func TestOwnedEslintConfigRendersEverySeverityFromDefaultSeverity(t *testing.T) 
 		if !strings.Contains(got, want) {
 			t.Errorf("ownedEslintConfig() is missing %s, want it rendered from DefaultSeverity:\n%s", want, got)
 		}
+	}
+}
+
+// TestOwnedEslintConfigRefusesMixedModules pins strict-colocation at error
+// in every project, barrels or not. It is the rule that keeps a main module
+// from holding types, constants and helpers beside its function; it was lost
+// when dlinter was deprecated, and a file under the line ceiling passed every
+// other rule.
+func TestOwnedEslintConfigRefusesMixedModules(t *testing.T) {
+	for name, tree := range map[string]string{"with barrels": "components/index.ts", "without barrels": ""} {
+		t.Run(name, func(t *testing.T) {
+			root := t.TempDir()
+			t.Cleanup(project.SetGitOutputForTest(func(string, ...string) ([]byte, error) {
+				return []byte(tree), nil
+			}))
+			p := project.Project{Root: root, Source: root, InRepository: true}
+
+			got := ownedEslintConfig(p, nil, jsconfig.ESM)
+
+			if want := `"dharness/strict-colocation": "error",`; !strings.Contains(got, want) {
+				t.Errorf("ownedEslintConfig() is missing %s:\n%s", want, got)
+			}
+		})
 	}
 }
 
