@@ -173,7 +173,7 @@
      reasons to ban barrel files outright, and one that does cannot satisfy a rule
      demanding the file it deleted — every split module would report forever.
 
-     So `folder-ownership` ships **off**. The other five rules are guardrails on
+     So `folder-ownership` ships **off**. The other six rules are guardrails on
      generated code and stay on; this one is the only one that takes a side.
 
      If this project does publish through barrels, turn it on in its own layer in
@@ -299,6 +299,7 @@ export default function dharnessLayer({ plugin }) {
         "dharness/require-jsdoc": "error",
         "dharness/require-variable-jsdoc": "error",
         "dharness/role-file-shape": "error",
+        "dharness/strict-colocation": "error",
       },
     },
   ];

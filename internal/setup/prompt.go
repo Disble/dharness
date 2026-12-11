@@ -82,7 +82,7 @@ func ArchitecturePrompt(p project.Project) string {
 	b.WriteString("Both are architectures, not one right answer. A project can have good\n")
 	b.WriteString("reasons to ban barrel files outright, and one that does cannot satisfy a rule\n")
 	b.WriteString("demanding the file it deleted — every split module would report forever.\n\n")
-	b.WriteString("So `folder-ownership` ships **off**. The other five rules are guardrails on\n")
+	b.WriteString("So `folder-ownership` ships **off**. The other six rules are guardrails on\n")
 	b.WriteString("generated code and stay on; this one is the only one that takes a side.\n\n")
 	fmt.Fprintf(&b, "If this project does publish through barrels, turn it on in its own layer in\n%s — an object placed after dharness's spread, since flat config merges\nlast-wins per rule:\n\n", eslintOverridePath(p))
 	b.WriteString("    {\n")

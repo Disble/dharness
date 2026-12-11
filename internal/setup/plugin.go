@@ -35,12 +35,16 @@ const (
 //
 // They are the guardrails on generated code. Without a limit a model will
 // produce a three-thousand-line file holding types, helpers, constants and a
-// class, with nothing documented.
+// class, with nothing documented. The line ceiling bounds how far that grows;
+// strict-colocation is what refuses the mix itself, at any size, by keeping
+// a main module to its exported functions and sending types, constants and
+// helpers to their role files.
 var Rules = []string{
 	"max-file-lines",
 	"require-jsdoc",
 	"require-variable-jsdoc",
 	"role-file-shape",
+	"strict-colocation",
 	"folder-ownership",
 	"pure-index-barrel",
 }
