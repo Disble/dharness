@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.16.0](https://github.com/Disble/dharness/compare/v1.15.0...v1.16.0) (2026-12-11)
+
+
+### Features
+
+* **sync:** enforce strict-colocation in every project ([#92](https://github.com/Disble/dharness/issues/92)) ([8cb2ecb](https://github.com/Disble/dharness/commit/8cb2ecbdbbb525b218a68e142e48ea7c94de6be6))
+
 ## [1.15.0](https://github.com/Disble/dharness/compare/v1.14.0...v1.15.0) (2026-11-18)
 
 
