@@ -1,0 +1,167 @@
+package cli
+
+import (
+	"bytes"
+	"errors"
+	"fmt"
+	"io"
+	"path/filepath"
+	"slices"
+	"testing"
+
+	"github.com/Disble/dharness/internal/project"
+	"github.com/Disble/dharness/internal/runner"
+)
+
+func TestCheckBunStaticControls(t *testing.T) {
+	for _, tc := range []struct {
+		name, config, version, fail string
+		controls                    []string
+		split, vitest, noESLint     bool
+	}{
+		{name: "lint without ESLint uses only usable staged paths", config: `{"lint":true}`, version: "1.5.0\r\n", controls: []string{"lint"}, noESLint: true},
+		{name: "check alone alongside Vitest", config: `{"check":true}`, version: "1.11.0\n", controls: []string{"check"}, vitest: true},
+		{name: "both controls and tests in a split project", config: `{"test":true,"lint":true,"check":true}`, version: "2.0.0\n", controls: []string{"lint", "check"}, split: true},
+		{name: "lint diagnostics stop the gate", config: bunStaticOptIn, version: "1.5.0\n", controls: []string{"lint", "check"}, fail: "lint"},
+		{name: "type diagnostics stop the gate", config: bunStaticOptIn, version: "1.5.0\n", controls: []string{"lint", "check"}, fail: "check"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			staged := ".dharness/nested/generated.mjs\nsrc/a file.ts\n"
+			targets := []string{"src/a file.ts"}
+			if tc.split {
+				staged = ".dharness/generated.mjs\nserver.ts\nfrontend/src/a file.ts\nfrontend/.dharness/project-owned.ts\n"
+				targets = append(targets, ".dharness/project-owned.ts")
+			}
+			captured, root := stub(t, staged)
+			source := root
+			if tc.split {
+				source = filepath.Join(root, "frontend")
+				t.Cleanup(project.SetGitOutputForTest(func(dir string, args ...string) ([]byte, error) {
+					if args[0] == "ls-files" {
+						return []byte("frontend/bun.lock\x00"), nil
+					}
+					return gitStub(root, staged)(dir, args...)
+				}))
+			}
+			writeFile(t, filepath.Join(source, "bun.lock"), "")
+			writeFile(t, filepath.Join(source, "package.json"), `{"packageManager":"bun","scripts":{"lint":"must not run","check":"must not run"}}`)
+			writeFile(t, filepath.Join(source, "unstaged.ts"), "const unstaged = 1")
+			writeFile(t, filepath.Join(root, bunControlsFile), tc.config)
+			if tc.vitest {
+				writeFile(t, filepath.Join(root, "coverage-tiers.json"), "{}")
+			}
+			if !tc.noESLint {
+				installLocalEslint(t, source)
+			}
+			t.Cleanup(runner.SetForTest(func(cmd runner.Command, stdout, stderr io.Writer) error {
+				_ = captured.run(cmd, stdout, stderr)
+				if slices.Equal(cmd.Args, []string{"--version"}) {
+					fmt.Fprint(stdout, tc.version)
+					fmt.Fprint(stderr, "private version diagnostic\n")
+				} else if tc.fail != "" && cmd.Label == "bun "+tc.fail {
+					fmt.Fprint(stdout, "original stdout\n")
+					fmt.Fprint(stderr, "original stderr\n")
+					return &runner.ExitError{Command: cmd.Label, Code: 19}
+				}
+				return nil
+			}))
+
+			var out bytes.Buffer
+			err := RunCheck(nil, &out)
+			wantOut := checkRemoteNote
+			var wantArgs [][]string
+			if !tc.noESLint {
+				wantOut += "\n── eslint ──\n"
+				wantArgs = append(wantArgs, append([]string{"--no-warn-ignored"}, targets...))
+			}
+			wantArgs = append(wantArgs, []string{"--version"})
+			wantBunHelp := "\ndharness wraps the gate, not bun itself. For anything beyond pass or fail —\nwhy a finding fired, what it means, which rules exist — ask the tool:\n\n    bun --no-install %s --no-script --help\n"
+			for _, control := range tc.controls {
+				wantOut += "\n── bun " + control + " ──\n"
+				args := []string{"--no-install", control, "--no-script"}
+				if control == "check" {
+					args = append(args, "--no-follow-imports")
+				}
+				wantArgs = append(wantArgs, append(append(args, "--"), targets...))
+				if control == tc.fail {
+					break
+				}
+			}
+			if tc.fail != "" {
+				skipped := "react-doctor and fallow audit and fallow duplication"
+				if tc.fail == "lint" {
+					skipped = "bun check and " + skipped
+				}
+				wantOut += "original stdout\noriginal stderr\n\nbun " + tc.fail + " failed, so " + skipped + " did not run. There may be more to fix behind it.\n"
+				assertBunResult(t, err, 19, "bun "+tc.fail+" exited with code 19", out.String(), wantOut+fmt.Sprintf(wantBunHelp, tc.fail))
+			} else {
+				wantOut += checkStages
+				if tc.split {
+					wantOut += checkBunStage
+				}
+				if tc.noESLint {
+					wantOut += checkNoESLint
+				}
+				assertBunResult(t, err, 0, "", out.String(), wantOut)
+			}
+			if len(captured.commands) < len(wantArgs) {
+				t.Fatalf("commands = %v, missing local invocations %v", captured.commands, wantArgs)
+			}
+			for i, args := range wantArgs {
+				cmd := captured.commands[i]
+				name := "bun"
+				if i == 0 && !tc.noESLint {
+					name = filepath.Join(source, "node_modules", ".bin", binaryName("eslint"))
+				}
+				if cmd.Name != name || cmd.Dir != source || !slices.Equal(cmd.Args, args) {
+					t.Errorf("command %d = %+v, want %s %q in %s", i, cmd, name, args, source)
+				}
+			}
+			rest := captured.commands[len(wantArgs):]
+			if tc.fail == "" {
+				assertBunCheckCommands(t, rest, source, "bunx", tc.split)
+			} else if len(rest) != 0 {
+				t.Errorf("commands after the first failure: %v", rest)
+			}
+		})
+	}
+}
+
+func TestCheckBunStaticRefusesUnusableRuntime(t *testing.T) {
+	const hint = `native Bun lint and type checks require a stable Bun 1.5.0 or newer on PATH; install or upgrade Bun, or set "lint" and "check" to false in bun-controls.json`
+	for _, tc := range []struct {
+		name, config, version, cause string
+		probeError                   error
+	}{
+		{name: "Bun missing", config: bunStaticOptIn, cause: " (could not run bun: missing executable)", probeError: &runner.StartError{Command: "bun", Cause: errors.New("missing executable")}},
+		{name: "Bun falls back to scripts", config: bunStaticOptIn, version: "1.4.2\n", cause: ` (found "1.4.2")`},
+		{name: "check alone refuses old Bun", config: `{"check":true}`, version: "1.4.2\n", cause: ` (found "1.4.2")`},
+		{name: "older major release", config: bunStaticOptIn, version: "0.99.5\n", cause: ` (found "0.99.5")`},
+		{name: "incomplete version", config: bunStaticOptIn, version: "1.5\n", cause: ` (found "1.5")`},
+		{name: "prerelease", config: bunStaticOptIn, version: "1.5.0-canary\n", cause: ` (found "1.5.0-canary")`},
+		{name: "unrecognized version", config: bunStaticOptIn, version: "1.5.0 unexpected output\n", cause: ` (found "1.5.0 unexpected output")`},
+		{name: "version command fails", config: bunStaticOptIn, version: "1.5.0\n", cause: " (bun exited with code 7)", probeError: &runner.ExitError{Command: "bun", Code: 7}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			captured, root := stub(t, "a.ts\n")
+			writeFile(t, filepath.Join(root, "package.json"), `{"packageManager":"bun","scripts":{"lint":"must not run","check":"must not run"}}`)
+			writeFile(t, filepath.Join(root, bunControlsFile), tc.config)
+			t.Cleanup(runner.SetForTest(func(cmd runner.Command, stdout, stderr io.Writer) error {
+				_ = captured.run(cmd, stdout, stderr)
+				if slices.Equal(cmd.Args, []string{"--version"}) {
+					fmt.Fprint(stdout, tc.version)
+					fmt.Fprint(stderr, "private version diagnostic\n")
+					return tc.probeError
+				}
+				return nil
+			}))
+
+			var out bytes.Buffer
+			assertBunResult(t, RunCheck(nil, &out), 1, hint+tc.cause, out.String(), checkRemoteNote+checkNoESLint)
+			commands := captured.commands
+			if len(commands) != 1 || commands[0].Name != "bun" || commands[0].Dir != root || !slices.Equal(commands[0].Args, []string{"--version"}) {
+				t.Errorf("only a version probe may be dispatched: %v", commands)
+			}
+		})
+	}
+}

@@ -9,7 +9,6 @@ package setup
 
 import (
 	"bytes"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -119,46 +118,6 @@ func Plan() []Step {
 		coverageTiersStep{},
 		coverageTiersSkillStep{},
 	}
-}
-
-const bunControlsManifest = "bun-controls.json"
-
-// BunTestsEnabled reads the same repository-owned opt-in for sync and check.
-// It never starts Bun or writes a setup artifact.
-func BunTestsEnabled(p project.Project) (bool, error) {
-	raw, err := os.ReadFile(filepath.Join(p.Root, bunControlsManifest))
-	if errors.Is(err, os.ErrNotExist) {
-		return false, nil
-	}
-	if err != nil {
-		return false, fmt.Errorf("cannot read Bun controls in %s: %w; make the file readable or remove it", bunControlsManifest, err)
-	}
-
-	invalid := fmt.Errorf("Invalid Bun controls in %s: expected a JSON object with only an optional boolean %q; fix or remove %s",
-		bunControlsManifest, "test", bunControlsManifest)
-	var fields map[string]json.RawMessage
-	if err := json.Unmarshal(raw, &fields); err != nil || fields == nil || len(fields) > 1 {
-		return false, invalid
-	}
-	if len(fields) == 0 {
-		return false, nil
-	}
-	switch string(fields["test"]) {
-	case "false":
-		return false, nil
-	case "true":
-	default:
-		return false, invalid
-	}
-
-	if p.PackageManager != "bun" {
-		return false, fmt.Errorf("Bun tests in %s require a detected Bun project; track its Bun lockfile and use Bun, or set %q to false", bunControlsManifest, "test")
-	}
-	if coverageTiersActivated(p) {
-		return false, fmt.Errorf("Bun tests in %s cannot be combined with managed Vitest coverage (%s); set %q to false or remove %s",
-			bunControlsManifest, tiers.ManifestName, "test", bunControlsManifest)
-	}
-	return true, nil
 }
 
 // Pending returns the steps this project does not yet satisfy.

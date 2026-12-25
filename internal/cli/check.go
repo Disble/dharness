@@ -20,6 +20,8 @@ const (
 	fallowAuditStage       = tool.Fallow + " audit"
 	fallowDuplicationStage = tool.Fallow + " duplication"
 	bunTestStage           = "bun test"
+	bunLintStage           = "bun lint"
+	bunCheckStage          = "bun check"
 )
 
 // RunCheck is the commit gate.
@@ -31,8 +33,10 @@ const (
 // is most of why: it skips the remote executor's package-manager round trip
 // that react-doctor and fallow both pay on every run.
 //
-// react-doctor runs next because --staged scopes it to the change, so its cost
-// tracks the diff rather than the repository. fallow follows because audit
+// Opted-in Bun lint and type checks also take explicit staged paths. They
+// run after ESLint, before the remote tools.
+// react-doctor runs before fallow because --staged scopes it to the change,
+// so its cost tracks the diff rather than the repository. fallow follows because audit
 // limits what it reports to changed files but still builds the repository graph,
 // which gives it a higher floor — the measurement above found fallow cheaper
 // than react-doctor on this reference project too, but that question was
@@ -44,10 +48,18 @@ const (
 //
 // One dependency this gate cannot enforce: react-doctor adopts the project's
 // ESLint or oxlint JSON configuration when one exists, so a broken lint config
-// is read as a broken config in silence. Lint is not a dharness step, so
-// ordering it before this one is the hook's responsibility.
+// is read as a broken config in silence. ESLint therefore stays first when
+// installed.
 func RunCheck(args []string, stdout io.Writer) error {
-	flags := newFlagSet("check", stdout, "Run the commit gate: ESLint, react-doctor, then fallow and any opted-in Bun tests.")
+	flags := newFlagSet("check", stdout, `Run the commit gate: local ESLint, optional Bun lint and type checks,
+react-doctor, fallow, then optional Bun tests. Stops at the first failure.
+
+In bun-controls.json, opt in with "lint", "check", or "test" set to true.
+The static controls require Bun 1.5+ and take staged JS/TS paths within the
+project, excluding dharness-owned files. Like ESLint, they read working-tree
+contents, not staged contents. Tests run the whole suite from the working tree.
+These controls do not replace ESLint or Vitest; "test" cannot be combined with
+dharness-managed Vitest coverage.`)
 	if err := parseFlags(flags, args); err != nil {
 		return err
 	}
@@ -81,7 +93,7 @@ func RunCheck(args []string, stdout io.Writer) error {
 		return nil
 	}
 
-	bunTests, err := setup.BunTestsEnabled(p)
+	bun, err := setup.ReadBunControls(p)
 	if err != nil {
 		return err
 	}
@@ -92,18 +104,19 @@ func RunCheck(args []string, stdout io.Writer) error {
 	// dharness does not install ESLint at gate time; that is eslintExtendsStep's
 	// question at sync time, and the two are independent by construction — one
 	// asks about wiring, this one asks about running what is already wired.
-	if eslintPath := p.LocalBinary(tool.ESLint); eslintPath != "" {
+	eslintPath := p.LocalBinary(tool.ESLint)
+	var targets []string
+	if eslintPath != "" || bun.Lint || bun.Check {
 		files, err := p.StagedSourceFilesFromSource()
 		if err != nil {
 			return err
 		}
-		// The files dharness generates never reach ESLint. ESLint 10 resolves
-		// configuration per linted file, walking up from that file's own
-		// directory, so a path inside .dharness/ loads the factory dharness
-		// wrote as its configuration and exits 2 before linting anything — the
-		// measurement is in tool.ESLintTargets. Nothing behind the stage
-		// changes: react-doctor and fallow still see the full staged change.
-		if targets := tool.ESLintTargets(eslintOwnedDir(p), files); len(targets) > 0 {
+		// Share ESLint's explicit path scope with Bun's static controls.
+		// Remote tools still see the full staged change.
+		targets = tool.ESLintTargets(eslintOwnedDir(p), files)
+	}
+	if eslintPath != "" {
+		if len(targets) > 0 {
 			stages = append(stages, localStage(p, tool.ESLint, eslintPath, tool.ESLintStaged(targets)...))
 		} else {
 			notices = append(notices, fmt.Sprintf(
@@ -114,6 +127,19 @@ func RunCheck(args []string, stdout io.Writer) error {
 		notices = append(notices, fmt.Sprintf(
 			"\n%s did not run: no local install was found under node_modules/.bin.\nInstall it as a project dependency to add it to the gate.\n",
 			tool.ESLint))
+	}
+
+	if len(targets) > 0 && bun.Lint {
+		stages = append(stages, stage{
+			command: tool.BunLint(p.Source, targets),
+			help:    tool.BunStaticHelp(p.Source, "lint"),
+		}.named(bunLintStage))
+	}
+	if len(targets) > 0 && bun.Check {
+		stages = append(stages, stage{
+			command: tool.BunCheck(p.Source, targets),
+			help:    tool.BunStaticHelp(p.Source, "check"),
+		}.named(bunCheckStage))
 	}
 
 	stages = append(stages, remoteStage(p, tool.ReactDoctor, tool.ReactDoctorStaged()...))
@@ -156,7 +182,7 @@ func RunCheck(args []string, stdout io.Writer) error {
 			tool.Fallow))
 	}
 
-	if bunTests {
+	if bun.Test {
 		stages = append(stages, stage{
 			command: tool.BunTest(p.Source),
 			help:    tool.BunTestHelp(p.Source),
@@ -173,7 +199,14 @@ func RunCheck(args []string, stdout io.Writer) error {
 
 	fmt.Fprint(stdout, remoteResolutionNote(stages))
 
+	bunVersionChecked := false
 	for index, stage := range stages {
+		if !bunVersionChecked && (stage.label == bunLintStage || stage.label == bunCheckStage) {
+			if err := tool.RequireBunStatic(p.Source); err != nil {
+				return err
+			}
+			bunVersionChecked = true
+		}
 		// Two tools writing into one stream with nothing between them leaves
 		// whoever reads the gate — a person, or the model that ran it — to work
 		// out where one report ends and the next begins.

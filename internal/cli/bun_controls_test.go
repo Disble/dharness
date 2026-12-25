@@ -16,15 +16,17 @@ import (
 )
 
 const (
-	bunControlsFile  = "bun-controls.json"
-	bunOptIn         = "{\n  \"test\": true\n}\n"
-	bunShapeError    = `Invalid Bun controls in bun-controls.json: expected a JSON object with only an optional boolean "test"; fix or remove bun-controls.json`
-	bunConflictError = `Bun tests in bun-controls.json cannot be combined with managed Vitest coverage (coverage-tiers.json); set "test" to false or remove bun-controls.json`
-	checkRemoteNote  = "\nreact-doctor and fallow run at @latest, resolved from the registry once per stage — 3 times here.\nMost of the wait is that round trip rather than analysis; the gate is never\npinned, so it always runs the release the tools published.\n"
-	checkStages      = "\n── react-doctor ──\n\n── fallow audit ──\n\n── fallow duplication ──\n"
-	checkBunStage    = "\n── bun test ──\n"
-	checkNoESLint    = "\neslint did not run: no local install was found under node_modules/.bin.\nInstall it as a project dependency to add it to the gate.\n"
-	checkBunHelp     = "\ndharness wraps the gate, not bun itself. For anything beyond pass or fail —\nwhy a finding fired, what it means, which rules exist — ask the tool:\n\n    bun test --help\n"
+	bunControlsFile       = "bun-controls.json"
+	bunOptIn              = "{\n  \"test\": true\n}\n"
+	bunShapeError         = `Invalid Bun controls in bun-controls.json: expected a JSON object with only optional booleans "test", "lint", and "check"; fix or remove bun-controls.json`
+	bunStaticOptIn        = `{"lint":true,"check":true}`
+	bunStaticProjectError = `Bun lint and type checks in bun-controls.json require a detected Bun project; track its Bun lockfile and use Bun, or set "lint" and "check" to false`
+	bunConflictError      = `Bun tests in bun-controls.json cannot be combined with managed Vitest coverage (coverage-tiers.json); set "test" to false or remove bun-controls.json`
+	checkRemoteNote       = "\nreact-doctor and fallow run at @latest, resolved from the registry once per stage — 3 times here.\nMost of the wait is that round trip rather than analysis; the gate is never\npinned, so it always runs the release the tools published.\n"
+	checkStages           = "\n── react-doctor ──\n\n── fallow audit ──\n\n── fallow duplication ──\n"
+	checkBunStage         = "\n── bun test ──\n"
+	checkNoESLint         = "\neslint did not run: no local install was found under node_modules/.bin.\nInstall it as a project dependency to add it to the gate.\n"
+	checkBunHelp          = "\ndharness wraps the gate, not bun itself. For anything beyond pass or fail —\nwhy a finding fired, what it means, which rules exist — ask the tool:\n\n    bun test --help\n"
 )
 
 func TestSyncBunControlsRejectsBeforeSetup(t *testing.T) {
@@ -35,10 +37,14 @@ func TestSyncBunControlsRejectsBeforeSetup(t *testing.T) {
 		{name: "non-object", config: `null`, want: bunShapeError},
 		{name: "non-boolean", config: `{"test":"true"}`, want: bunShapeError},
 		{name: "null is not a boolean", config: `{"test":null}`, want: bunShapeError},
-		{name: "unknown option", config: `{"lint":true}`, want: bunShapeError},
-		{name: "unknown option beside valid opt-in", config: `{"test":true,"lint":true}`, want: bunShapeError},
+		{name: "non-boolean lint", config: `{"lint":"true"}`, want: bunShapeError},
+		{name: "null check beside valid opt-in", config: `{"lint":true,"check":null}`, want: bunShapeError},
+		{name: "unknown option", config: `{"compile":true}`, want: bunShapeError},
+		{name: "unknown option beside valid opt-in", config: `{"test":true,"lint":true,"checks":false}`, want: bunShapeError},
 		{name: "manifest path is a directory"},
 		{name: "enabled without Bun", config: bunOptIn, lock: "package-lock.json", want: `Bun tests in bun-controls.json require a detected Bun project; track its Bun lockfile and use Bun, or set "test" to false`},
+		{name: "lint without Bun", config: `{"lint":true}`, lock: "package-lock.json", want: bunStaticProjectError},
+		{name: "check without Bun", config: `{"check":true}`, lock: "package-lock.json", want: bunStaticProjectError},
 		{name: "managed Vitest declaration", config: bunOptIn, coverage: "coverage-tiers.json", want: bunConflictError},
 		{name: "managed Vitest footprint", config: bunOptIn, coverage: ".dharness/vitest.coverage.mjs", want: bunConflictError},
 	} {
@@ -109,8 +115,8 @@ func TestSyncBunControlsRejectsBeforeSetup(t *testing.T) {
 }
 
 func TestSyncBunControlsLeavesManifestAndHookJobsAlone(t *testing.T) {
-	for _, config := range []string{"", bunOptIn} {
-		t.Run(fmt.Sprintf("declared=%t", config != ""), func(t *testing.T) {
+	for _, config := range []string{"", bunOptIn, bunStaticOptIn} {
+		t.Run(fmt.Sprintf("declaration=%q", config), func(t *testing.T) {
 			commands := stubRunner(t)
 			var manifest, hook string
 			syncOutput(t, func(root string) {
@@ -126,12 +132,14 @@ func TestSyncBunControlsLeavesManifestAndHookJobsAlone(t *testing.T) {
 				t.Errorf("sync changed the project declaration: %q, %v", got, err)
 			}
 			for _, cmd := range *commands {
-				if cmd.Name == "bun" && slices.Contains(cmd.Args, "test") {
-					t.Errorf("sync ran tests: %v", cmd)
+				if cmd.Name == "bun" && slices.ContainsFunc(cmd.Args, func(arg string) bool {
+					return arg == "--version" || arg == "test" || arg == "lint" || arg == "check"
+				}) {
+					t.Errorf("sync dispatched a Bun control or probed the runtime: %v", cmd)
 				}
 			}
 			raw, err := os.ReadFile(hook)
-			if err != nil || strings.Count(string(raw), "dharness check") != 1 || strings.Contains(string(raw), "bun test") || strings.Contains(string(raw), "--no-install test") {
+			if err != nil || strings.Count(string(raw), "dharness check") != 1 || strings.Contains(string(raw), "bun ") {
 				t.Errorf("expected one existing dharness check job and no Bun job: %s (%v)", raw, err)
 			}
 		})
@@ -182,9 +190,11 @@ func TestCheckBunControlsPreservesExistingGate(t *testing.T) {
 	for _, tc := range []struct{ name, config, manager, staged string }{
 		{name: "omitted Bun", manager: "bun", staged: "a.ts\n"},
 		{name: "omitted test selector", manager: "bun", config: "{}", staged: "a.ts\n"},
-		{name: "disabled Bun with Vitest", manager: "bun", config: `{"test":false}`, staged: "a.ts\n"},
+		{name: "all disabled with Vitest", manager: "bun", config: `{"test":false,"lint":false,"check":false}`, staged: "a.ts\n"},
 		{name: "omitted for npm", manager: "npm", staged: "a.ts\n"},
-		{name: "enabled without staged source", manager: "bun", config: bunOptIn},
+		{name: "disabled static controls for npm", manager: "npm", config: `{"lint":false,"check":false}`, staged: "a.ts\n"},
+		{name: "enabled without staged source", manager: "bun", config: `{"test":true,"lint":true,"check":true}`},
+		{name: "enabled with only owned source staged", manager: "bun", config: bunStaticOptIn, staged: ".dharness/nested/generated.mjs\n"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			captured, root := stub(t, tc.staged)
@@ -192,7 +202,7 @@ func TestCheckBunControlsPreservesExistingGate(t *testing.T) {
 			if tc.config != "" {
 				writeFile(t, filepath.Join(root, bunControlsFile), tc.config)
 			}
-			if tc.config == `{"test":false}` {
+			if tc.name == "all disabled with Vitest" {
 				writeFile(t, filepath.Join(root, "coverage-tiers.json"), "{}")
 			}
 			var out bytes.Buffer
@@ -216,8 +226,8 @@ func TestCheckBunControlsPreservesExistingGate(t *testing.T) {
 
 func TestCheckBunControlsStopsBeforeNativeStage(t *testing.T) {
 	for _, tc := range []struct{ name, config, coverage, result string }{
-		{name: "invalid declaration", config: `{"test":`, result: bunShapeError},
-		{name: "coverage conflict", config: bunOptIn, coverage: "coverage-tiers.json", result: bunConflictError},
+		{name: "invalid declaration", config: `{"lint":true,"check":null}`, result: bunShapeError},
+		{name: "coverage conflict", config: `{"test":true,"lint":true,"check":true}`, coverage: "coverage-tiers.json", result: bunConflictError},
 		{name: "earlier stage failed", config: bunOptIn},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
