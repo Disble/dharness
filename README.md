@@ -104,7 +104,8 @@ output cannot be read is reported as an unchecked question, never as clean.
 ### Native Bun controls
 
 Detected Bun projects enable native lint, type checks, and tests by default,
-except that tests stay off when the project's `package.json` declares Vitest.
+except that tests stay off when any tracked `package.json` in the JS project,
+workspace packages included, declares Vitest.
 To override a default, commit `bun-controls.json` at the repository root. A
 missing file, empty object, or omitted selector keeps the applicable defaults.
 Set a selector to `false` to disable just that control:
@@ -138,7 +139,7 @@ if JS/TS files are staged. It runs the whole suite in the JS project working
 tree, not the staged file list or the package's `test` script. A project with no
 tests yet passes. The native controls do not replace ESLint or Vitest.
 
-In a project that uses Vitest, Bun tests default to off while lint and type
+In a project that declares Vitest, Bun tests default to off while lint and type
 checks still default to on: Bun's runner does not read `vitest.config`, so its
 aliases, `setupFiles` and `exclude` would not apply. Set `"test": true` to run
 them anyway. With dharness-managed Vitest coverage that explicit `true` is an

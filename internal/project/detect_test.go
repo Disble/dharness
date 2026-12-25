@@ -238,6 +238,22 @@ func TestDeclaresFindsBothDependencyLists(t *testing.T) {
 	}
 }
 
+func TestDeclaresInTreeKeepsToTheOwnManifestWhenGitFails(t *testing.T) {
+	root := t.TempDir()
+	write(t, filepath.Join(root, "package.json"), `{"devDependencies":{"vitest":"4.0.0"}}`)
+	t.Cleanup(SetGitOutputForTest(func(string, ...string) ([]byte, error) {
+		return nil, errors.New("git failed")
+	}))
+	p := Describe(root)
+
+	if !p.DeclaresInTree("vitest") {
+		t.Error("DeclaresInTree(\"vitest\") = false, want true from the project's own manifest")
+	}
+	if p.DeclaresInTree("jest") {
+		t.Error("DeclaresInTree(\"jest\") = true, want false when git cannot answer")
+	}
+}
+
 // TestSourceExtensionsAreTheSpelledOutRecognisedSet pins the list the ESLint
 // layer renders its matchers from. It is spelled out here rather than compared
 // against IsSourceFile, which now reads the same list: a test that asks the
