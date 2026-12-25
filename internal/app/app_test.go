@@ -11,6 +11,30 @@ import (
 	"github.com/Disble/dharness/internal/runner"
 )
 
+func TestHelpExplainsOptionalBunControls(t *testing.T) {
+	for _, tc := range []struct {
+		name       string
+		args, want []string
+	}{
+		{"root", []string{"--help"}, []string{"bun-controls.json", "Bun 1.5+", "staged JS/TS paths", "working-tree contents", "whole suite", "do not replace ESLint or Vitest"}},
+		{"check", []string{"check", "--help"}, []string{"bun-controls.json", "Bun 1.5+", "staged JS/TS paths", "working-tree contents", "whole suite", "do not replace ESLint or Vitest"}},
+		{"sync", []string{"sync", "--help"}, []string{"bun-controls.json", `"test", "lint", and "check"`, "before applying"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var out bytes.Buffer
+			if err := RunArgs(tc.args, &out); ExitCode(err) != 0 {
+				t.Fatalf("help failed: %v", err)
+			}
+			got := strings.Join(strings.Fields(out.String()), " ")
+			for _, phrase := range tc.want {
+				if !strings.Contains(got, phrase) {
+					t.Errorf("help does not contain %q: %s", phrase, got)
+				}
+			}
+		})
+	}
+}
+
 func TestRunArgsWithoutArgumentsPrintsHelp(t *testing.T) {
 	var out bytes.Buffer
 

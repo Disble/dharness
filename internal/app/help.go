@@ -17,12 +17,16 @@ COMMANDS
                             rest to the agent. Derived from the repository as it
                             is right now, so re-running it is safe and reports
                             drift.
-  check                     Run the commit gate: ESLint and react-doctor on the
-                            staged change, then fallow. Stops at the first
-                            failure. ESLint runs first, and only when the
-                            project installed it; an ESLint exit 2 is a config
-                            that never loaded rather than a lint finding, and
-                            the gate says which it got.
+  check                     Run the commit gate: local ESLint, optional Bun lint
+                            and type checks, react-doctor, fallow, then optional
+                            Bun tests. Stops at the first failure. An ESLint exit 2
+                            is a config that never loaded, not a lint finding.
+                            Opt in via bun-controls.json ("lint", "check", "test").
+                            On Bun 1.5+, lint and check use staged JS/TS paths
+                            outside managed .dharness/ but read working-tree
+                            contents, like ESLint. Bun tests run the whole suite
+                            from the working tree. These controls do not replace
+                            ESLint or Vitest; see dharness check --help.
   mutate <path...>          Run mutation testing over the given files, to find
                             out whether their tests would notice the code
                             breaking. Use it once those tests are green.
