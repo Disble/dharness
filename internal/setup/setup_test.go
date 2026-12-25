@@ -820,8 +820,8 @@ func TestRenderSeedsFramesConfirmNotDecide(t *testing.T) {
 func TestArchitecturePromptPinsFallowToRemoteLatest(t *testing.T) {
 	prompt := (architectureStep{}).Describe(project.Project{PackageManager: "pnpm"})
 	for _, invocation := range []string{
-		"pnpm dlx fallow@latest list --boundaries",
-		"pnpm dlx fallow@latest dead-code --boundary-violations",
+		"pnpm dlx fallow@latest project boundaries",
+		"pnpm dlx fallow@latest architecture --only-rules boundaries",
 	} {
 		if !strings.Contains(prompt, invocation) {
 			t.Errorf("architecture step description omits %q:\n%s", invocation, prompt)

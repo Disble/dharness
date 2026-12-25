@@ -1,6 +1,7 @@
 package preset
 
 import (
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -58,40 +59,47 @@ func TestGenericCarriesTheDuplicationCeiling(t *testing.T) {
 
 	var found *Fact
 	for i, fact := range match.Manifest.Facts {
-		if fact.Key == "duplicates" {
+		if fact.Key == "duplication" {
 			found = &match.Manifest.Facts[i]
 		}
 	}
 	if found == nil {
-		t.Fatalf("generic contributes no duplicates ceiling: %+v", match.Manifest.Facts)
+		t.Fatalf("generic contributes no duplication ceiling: %+v", match.Manifest.Facts)
 	}
 
 	value, ok := found.Value.(map[string]any)
 	if !ok {
-		t.Fatalf("duplicates value = %T, want an object carrying fallow's own keys", found.Value)
+		t.Fatalf("duplication value = %T, want an object carrying fallow's own keys", found.Value)
 	}
 
-	// Each of the three departs from a fallow default, verified against its
-	// schema: mode is "mild", minOccurrences is 2, threshold is 0.0 (no
-	// limit). A key that only restated a default would be noise to maintain
-	// in every adopting repository — the reason the nine-rule pin this
-	// originally shipped beside was dropped.
+	// Each of the six departs from a fallow default, measured on 4.0.1: mode
+	// is "exact", minOccurrences is 2, there is no threshold, loose requires
+	// consistent identifiers, and test files and symlinked paths are left out.
+	// A key that only restated a default would be noise to maintain in every
+	// adopting repository — the reason the nine-rule pin this originally
+	// shipped beside was dropped.
 	for _, want := range []struct {
 		key   string
 		value any
 	}{
-		{"mode", "semantic"},
+		{"mode", "loose"},
 		{"minOccurrences", 3},
 		{"threshold", 3},
+		{"normalization", map[string]any{"consistentIdentifiers": false}},
+		{"tests", map[string]any{"ignore": false}},
+		{"ignoreSymlinks", false},
 	} {
-		if value[want.key] != want.value {
+		if !reflect.DeepEqual(value[want.key], want.value) {
 			t.Errorf("%s = %v, want %v", want.key, value[want.key], want.value)
 		}
+	}
+	if len(value) != 6 {
+		t.Errorf("duplication carries %d keys, want exactly the 6 above: %v", len(value), value)
 	}
 
 	// The evidence must say the two measurements are not the same one, or the
 	// number reads as a ported gate rather than a companion signal.
-	for _, expected := range []string{"semantic", "3", "different"} {
+	for _, expected := range []string{"loose", "3", "different", "test files"} {
 		if !strings.Contains(found.Because, expected) {
 			t.Errorf("Because = %q, want it to carry %q", found.Because, expected)
 		}

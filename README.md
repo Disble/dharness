@@ -118,6 +118,19 @@ react-doctor owns React and React Native semantics, and runs with `--no-dead-cod
 so the two never answer the same question twice. Stryker answers one question
 neither can: whether the tests would notice the code breaking.
 
+### fallow 4
+
+dharness runs `fallow@latest` and speaks fallow 4's commands and configuration.
+After upgrading dharness, run `dharness sync` once: it rewrites the marked region
+of `.dharness/fallow.jsonc` from `duplicates` to `duplication`, keeping the 3%
+ceiling and the three-occurrence floor, with test files included.
+
+A project's own fallow config is not migrated. If `.fallowrc.json`,
+`.fallowrc.jsonc` or `fallow.toml` still uses fallow 3 keys, such as `duplicates`,
+fallow 4 exits 2 until you update that file yourself. If fallow is installed in the
+project, update it to 4 as well: `sync` asks that local copy which values are in
+force, and an older one cannot answer.
+
 ### The line-count thresholds
 
 `.dharness/rules.json` holds the policy the `dharness/*` ESLint rules read.

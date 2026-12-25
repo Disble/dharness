@@ -16,15 +16,15 @@ import (
 // The two fallow stages are named after the subcommand each one runs, because
 // the binary alone cannot tell them apart and the gate's own output has to.
 const (
-	fallowAuditStage = tool.Fallow + " audit"
-	fallowDupesStage = tool.Fallow + " dupes"
+	fallowAuditStage       = tool.Fallow + " audit"
+	fallowDuplicationStage = tool.Fallow + " duplication"
 )
 
 // RunCheck is the commit gate.
 //
 // ESLint runs first: measured cheapest of the four stages against the same
 // explicit staged file list on a reference project — 1008 ms median against
-// react-doctor's 2959 ms, fallow audit's 2102 ms and fallow dupes' 1398 ms
+// react-doctor's 2959 ms, fallow audit's 2102 ms and fallow duplication's 1398 ms
 // (three runs each, docs/learning-log.md, 12 August 2026). Local resolution
 // is most of why: it skips the remote executor's package-manager round trip
 // that react-doctor and fallow both pay on every run.
@@ -132,16 +132,16 @@ func RunCheck(args []string, stdout io.Writer) error {
 				tool.Fallow, len(staged))
 		}
 
-		// audit first, dupes second. audit is scoped to the staged change — the
+		// audit first, duplication second. audit is scoped to the staged change — the
 		// base and the diff both come from here, see tool.FallowAudit — so it
 		// answers the cheaper question and, failing, spares the second graph
-		// build entirely. dupes measures the whole repository against the
+		// build entirely. duplication measures the whole repository against the
 		// ceiling dharness writes — a ceiling audit does not enforce, which is
 		// the only reason this is a separate invocation rather than a flag.
 		audit := remoteStage(p, tool.Fallow, tool.FallowAudit()...).named(fallowAuditStage)
 		audit.command.Stdin = bytes.NewReader(diff)
 		stages = append(stages, audit,
-			remoteStage(p, tool.Fallow, tool.FallowDupes()...).named(fallowDupesStage))
+			remoteStage(p, tool.Fallow, tool.FallowDuplication()...).named(fallowDuplicationStage))
 	} else {
 		notices = append(notices, fmt.Sprintf(
 			"\n%s did not run: this repository has no commits yet, so there is\nno base to compare against. It runs from the next commit on.\n",
@@ -166,7 +166,7 @@ func RunCheck(args []string, stdout io.Writer) error {
 
 		if err := runner.Run(stage.command, stdout, stdout); err != nil {
 			fmt.Fprint(stdout, eslintConfigErrorNote(stage, err))
-			fmt.Fprint(stdout, fallowDupesFailureNote(stage, p, err))
+			fmt.Fprint(stdout, fallowDuplicationFailureNote(stage, p, err))
 			if skipped := stages[index+1:]; len(skipped) > 0 {
 				fmt.Fprintf(stdout, "\n%s failed, so %s did not run. There may be more to fix behind it.\n",
 					stage.label, names(skipped))
@@ -223,37 +223,38 @@ checks the same thing and says what it would write.
 
 // fallowErrorCode is fallow's exit code for a configuration or execution error,
 // as against 1 for a completed run whose own verdict is a fail. It is recorded
-// from this repository's own evidence: an unrecognized `duplicates.mode` makes
+// from this repository's own evidence: an unrecognized `duplication.mode` makes
 // fallow exit 2 (AGENTS.md), and a repository at 80% duplication with a 3%
-// ceiling exits 1 from `dupes` (docs/learning-log.md, 11 August 2026).
+// ceiling exits 1 from the duplication command (docs/learning-log.md, 11 August
+// 2026).
 const fallowErrorCode = 2
 
-// fallowDupesFailureNote explains what a `fallow dupes` failure is a question
+// fallowDuplicationFailureNote explains what a `fallow duplication` failure is a question
 // about, and — when the exit code is fallow's error code — what it is not a
 // finding about. Every other stage gets "", because the note describes a
-// question only `dupes` asks and printing it elsewhere would explain something
+// question only `duplication` asks and printing it elsewhere would explain something
 // that did not happen.
 //
 // §16 asks for the tool's raw output uninterpreted, the minimum needed to place
 // it, and a way to the next question. Those ways are fallow's own read-only
-// `config` and `dupes --format json` invocations, reached through the argument
+// `config show` and `duplication --format json` invocations, reached through the argument
 // vectors and the invocation dharness already owns (§03) rather than ones
 // reimplemented here (§01) — the direct signal, from the tool that already
 // answers it (§09), and never a probe this gate runs. The ceiling stays a
 // question rather than a value: dharness writes one into the config it owns,
 // but the project can override it (§05), so the effective number is whatever
 // fallow resolves and not necessarily the one dharness wrote.
-func fallowDupesFailureNote(s stage, p project.Project, err error) string {
-	if s.label != fallowDupesStage {
+func fallowDuplicationFailureNote(s stage, p project.Project, err error) string {
+	if s.label != fallowDuplicationStage {
 		return ""
 	}
 
 	path := invocation(tool.RemoteLatest(p.PackageManager, tool.Fallow, p.Source, tool.FallowConfigPath()...))
 	config := invocation(tool.RemoteLatest(p.PackageManager, tool.Fallow, p.Source, tool.FallowConfigJSON()...))
-	report := invocation(tool.RemoteLatest(p.PackageManager, tool.Fallow, p.Source, tool.FallowDupesReport()...))
+	report := invocation(tool.RemoteLatest(p.PackageManager, tool.Fallow, p.Source, tool.FallowDuplicationReport()...))
 
 	return fmt.Sprintf(`
-%s dupes asks one whole-repository question rather than a question about the staged
+%s duplication asks one whole-repository question rather than a question about the staged
 change: is this project's total duplication above the absolute ceiling in the config
 fallow resolves for it? dharness writes a ceiling into the config it owns, but a project
 can override it, so the effective value is the one fallow resolves rather than the one

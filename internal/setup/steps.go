@@ -923,7 +923,7 @@ func sortedKeys(m map[string]string) []string {
 // declaring only `duplicates: {mode: "mild"}` over a parent declaring
 // `{mode: "semantic", minOccurrences: 3, threshold: 3}` resolves to
 // `mode: mild` with the parent's `minOccurrences` and `threshold` still in
-// force. A note here used to claim the whole key was replaced; that was
+// force. (v4 renamed that key `duplication`.) A note here used to claim the whole key was replaced; that was
 // over-generalised from array replacement and was never true of objects.
 //
 // The mixture can enforce a combination neither side wrote, and it can be

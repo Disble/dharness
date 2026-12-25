@@ -516,3 +516,50 @@ func TestApplyReadsTheExistingFileRatherThanRewritingTheSkeleton(t *testing.T) {
 		t.Errorf("the file no longer closes cleanly:\n%s", after[2])
 	}
 }
+
+// A repository synced before fallow v4 carries the old key inside the region,
+// and v4 refuses to load it. One sync has to replace it, a second must change
+// nothing, and what the agent wrote outside the markers survives both.
+func TestApplyUpgradesAPreV4RegionAndASecondRunKeepsIt(t *testing.T) {
+	root := t.TempDir()
+	p := project.Project{Root: root, Source: root, PackageManager: "bun"}
+	if _, err := p.EnsureDir(""); err != nil {
+		t.Fatal(err)
+	}
+
+	path := filepath.Join(root, project.Dir, ownedFallow)
+	const authored = "  // written by the agent\n  \"boundaries\": {\"zones\": [{\"name\": \"app\"}]}\n}\n"
+	legacy := "{\n  " + presetBegin + "\n  \"duplicates\": {\"minOccurrences\":3,\"mode\":\"semantic\",\"threshold\":3},\n  " + presetEnd + "\n" + authored
+	if err := os.WriteFile(path, []byte(legacy), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if (ownedFilesStep{}).Satisfied(p) {
+		t.Fatal("Satisfied() = true over a region fallow v4 refuses to load")
+	}
+
+	var after [2]string
+	for run := range after {
+		if _, err := (ownedFilesStep{}).Apply(p, &Writer{}, io.Discard); err != nil {
+			t.Fatalf("Apply() run %d = %v", run+1, err)
+		}
+		raw, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		after[run] = string(raw)
+	}
+
+	const want = `"duplication": {"ignoreSymlinks":false,"minOccurrences":3,"mode":"loose","normalization":{"consistentIdentifiers":false},"tests":{"ignore":false},"threshold":3},`
+	if !strings.Contains(after[0], want) {
+		t.Errorf("the upgraded region does not carry %s:\n%s", want, after[0])
+	}
+	if strings.Contains(after[0], `"duplicates"`) {
+		t.Errorf("the removed key survived the upgrade:\n%s", after[0])
+	}
+	if !strings.HasSuffix(after[0], authored) {
+		t.Errorf("the agent's block did not survive the upgrade:\n%s", after[0])
+	}
+	if after[1] != after[0] {
+		t.Errorf("the second run changed the file:\nrun 1 %q\nrun 2 %q", after[0], after[1])
+	}
+}

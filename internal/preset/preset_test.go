@@ -190,8 +190,8 @@ func TestWailsRootWithNextjsSourceContributesFromBoth(t *testing.T) {
 	if !containsKey(keys, "ignorePatterns") {
 		t.Errorf("Keys() = %v, want wails' ignorePatterns in the union", keys)
 	}
-	if !containsKey(keys, "duplicates") {
-		t.Errorf("Keys() = %v, want generic's cross-cutting duplicates ceiling in the union", keys)
+	if !containsKey(keys, "duplication") {
+		t.Errorf("Keys() = %v, want generic's cross-cutting duplication ceiling in the union", keys)
 	}
 	if seeds := Seeds(matches); len(seeds) == 0 {
 		t.Error("Seeds() is empty, want nextjs's documented structure to reach the union")

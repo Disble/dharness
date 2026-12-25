@@ -25,18 +25,27 @@ func (generic) Scope() Scope { return Root }
 // duplication, expressed with fallow's own keys rather than with anything
 // dharness invented — this is configuration, not a feature.
 //
-// Each of the three departs from a fallow default, verified against its
-// schema. A key that only restated a default would be noise every adopting
-// repository has to maintain and re-read whenever fallow adds a rule, which
-// is why the defensive nine-rule pin that once sat beside this was dropped:
-// if a default changes, that shows up in fallow's changelog, not in a file
-// of ours that says nothing.
+// Each of the six departs from a fallow default, measured on 4.0.1. A key
+// that only restated a default would be noise every adopting repository has
+// to maintain and re-read whenever fallow adds a rule, which is why the
+// defensive nine-rule pin that once sat beside this was dropped: if a default
+// changes, that shows up in fallow's changelog, not in a file of ours that
+// says nothing.
 //
-//	mode            fallow: "mild"  → dharness: "semantic"
-//	minOccurrences  fallow: 2       → dharness: 3
-//	threshold       fallow: 0.0     → dharness: 3
+//	mode                   fallow: "exact"  → dharness: "loose"
+//	minOccurrences         fallow: 2        → dharness: 3
+//	threshold              fallow: none     → dharness: 3
+//	consistentIdentifiers  fallow: true     → dharness: false (in loose mode)
+//	tests.ignore           fallow: true     → dharness: false
+//	ignoreSymlinks         fallow: true     → dharness: false
 //
-// Semantic compares structure rather than text, so it still finds the
+// v4 renamed the key from `duplicates` and replaced v3's "semantic" mode; it
+// rejects either old spelling with exit 2. "loose" without consistent
+// identifiers is what matches what "semantic" matched. ignoreSymlinks keeps
+// v3's own default, and tests.ignore asks outright for the test files this
+// gate is meant to check instead of leaving them to a default.
+//
+// Loose compares structure rather than text, so it still finds the
 // copy-paste that has since diverged — which is the copy-paste that survives
 // review. Two occurrences is usually coincidence and three is a pattern, so
 // the floor keeps the report to patterns worth reading; it does not bound what
@@ -59,7 +68,7 @@ func (generic) Scope() Scope { return Root }
 // boundariesOwnerStep's candidate set, and only a candidate gets reported
 // rather than vanishing.
 const (
-	duplicationMode        = "semantic"
+	duplicationMode        = "loose"
 	duplicationOccurrences = 3
 	duplicationCeiling     = 3
 )
@@ -75,14 +84,17 @@ func (generic) Detect(project.Project) (Match, bool) {
 		Manifest: Manifest{
 			Schema: Schema,
 			Facts: []Fact{{
-				Key: "duplicates",
+				Key: "duplication",
 				Value: map[string]any{
 					"mode":           duplicationMode,
 					"minOccurrences": duplicationOccurrences,
 					"threshold":      duplicationCeiling,
+					"normalization":  map[string]any{"consistentIdentifiers": false},
+					"tests":          map[string]any{"ignore": false},
+					"ignoreSymlinks": false,
 				},
 				Because: fmt.Sprintf(
-					"dharness compares structure rather than text (mode %q), raises fallow's minimum number of occurrences before a clone group is reported to %d, and caps duplication at %d%%. fallow's own defaults are mild, 2 and no limit, so all three are departures rather than restatements. The floor is about the report rather than the ceiling: two occurrences is usually coincidence where three is a pattern. Those values come with two limits: the occurrence floor decides which groups are reported, not the percentage the ceiling measures, so a pair that never reaches that floor can still count against the ceiling; and a structural match covers declarations that share a shape but no logic, so a reported group is a candidate to read rather than a verdict. That ceiling is borrowed from the SonarQube gate this toolchain already answers to — different algorithms, so they corroborate a signal rather than repeat each other",
+					"dharness compares structure rather than text (mode %q), raises fallow's minimum number of occurrences before a clone group is reported to %d, and caps duplication at %d%%. fallow's own defaults are exact, 2 and no limit, so all three are departures rather than restatements. The other three settings widen what is compared: names need not be renamed consistently for two blocks to match, and test files and symlinked paths count, all of which fallow leaves out by default. The floor is about the report rather than the ceiling: two occurrences is usually coincidence where three is a pattern. Those values come with two limits: the occurrence floor decides which groups are reported, not the percentage the ceiling measures, so a pair that never reaches that floor can still count against the ceiling; and a structural match covers declarations that share a shape but no logic, so a reported group is a candidate to read rather than a verdict. That ceiling is borrowed from the SonarQube gate this toolchain already answers to — different algorithms, so they corroborate a signal rather than repeat each other",
 					duplicationMode, duplicationOccurrences, duplicationCeiling),
 			}},
 		},

@@ -280,7 +280,7 @@ func TestResolvedConfigSucceedsAfterExit0Probe(t *testing.T) {
 			return nil
 		}
 		jsonCalls++
-		_, _ = io.WriteString(stdout, `{"duplicates":{"threshold":3}}`)
+		_, _ = io.WriteString(stdout, `{"duplication":{"threshold":3}}`)
 		return nil
 	}))
 
@@ -291,12 +291,12 @@ func TestResolvedConfigSucceedsAfterExit0Probe(t *testing.T) {
 	if jsonCalls != 1 {
 		t.Errorf("--format json ran %d times, want exactly 1", jsonCalls)
 	}
-	raw, present := resolved["duplicates"]
+	raw, present := resolved["duplication"]
 	if !present {
-		t.Fatal(`resolvedConfig() map has no "duplicates" key`)
+		t.Fatal(`resolvedConfig() map has no "duplication" key`)
 	}
 	if string(raw) != `{"threshold":3}` {
-		t.Errorf(`resolvedConfig()["duplicates"] = %s, want {"threshold":3}`, raw)
+		t.Errorf(`resolvedConfig()["duplication"] = %s, want {"threshold":3}`, raw)
 	}
 }
 
@@ -378,14 +378,14 @@ func TestCollisionsClassifiesEffectiveByFieldsNotWholeValue(t *testing.T) {
 	}{
 		{
 			name:     "every dharness field kept",
-			declared: `{"duplicates":{"mode":"mild"}}`,
-			resolved: `{"duplicates":{"minOccurrences":3,"mode":"semantic","threshold":3}}`,
+			declared: `{"duplication":{"mode":"exact"}}`,
+			resolved: `{"duplication":{"ignoreSymlinks":false,"minOccurrences":3,"mode":"loose","normalization":{"consistentIdentifiers":false},"tests":{"ignore":false},"threshold":3}}`,
 			want:     stringPtr("ours"),
 		},
 		{
 			name:     "a mix of kept and lost fields",
-			declared: `{"duplicates":{"mode":"mild"}}`,
-			resolved: `{"duplicates":{"minOccurrences":3,"mode":"mild","threshold":3}}`,
+			declared: `{"duplication":{"mode":"exact"}}`,
+			resolved: `{"duplication":{"ignoreSymlinks":false,"minOccurrences":3,"mode":"exact","normalization":{"consistentIdentifiers":false},"tests":{"ignore":false},"threshold":3}}`,
 			want:     stringPtr("mixed"),
 		},
 		{
@@ -394,19 +394,19 @@ func TestCollisionsClassifiesEffectiveByFieldsNotWholeValue(t *testing.T) {
 			// `3.0`, and comparing the two spellings read a fully kept
 			// declaration as a mixture.
 			name:     "the same number written another way",
-			declared: `{"duplicates":{"mode":"mild"}}`,
-			resolved: `{"duplicates":{"minOccurrences":3,"mode":"semantic","threshold":3.0}}`,
+			declared: `{"duplication":{"mode":"exact"}}`,
+			resolved: `{"duplication":{"ignoreSymlinks":false,"minOccurrences":3,"mode":"loose","normalization":{"consistentIdentifiers":false},"tests":{"ignore":false},"threshold":3.0}}`,
 			want:     stringPtr("ours"),
 		},
 		{
 			name:     "every dharness field lost",
-			declared: `{"duplicates":{"mode":"mild"}}`,
-			resolved: `{"duplicates":{"minOccurrences":1,"mode":"mild","threshold":1}}`,
+			declared: `{"duplication":{"mode":"exact"}}`,
+			resolved: `{"duplication":{"ignoreSymlinks":true,"minOccurrences":1,"mode":"exact","normalization":{},"tests":{"ignore":true},"threshold":1}}`,
 			want:     stringPtr("theirs"),
 		},
 		{
 			name:     "fallow was never asked",
-			declared: `{"duplicates":{"mode":"mild"}}`,
+			declared: `{"duplication":{"mode":"exact"}}`,
 			want:     nil,
 		},
 		{
@@ -417,7 +417,7 @@ func TestCollisionsClassifiesEffectiveByFieldsNotWholeValue(t *testing.T) {
 			// branch rather than the no-binary branch the row above
 			// covers.
 			name:     "fallow answered without the key",
-			declared: `{"duplicates":{"mode":"mild"}}`,
+			declared: `{"duplication":{"mode":"exact"}}`,
 			resolved: `{"ignorePatterns":["dist/**"]}`,
 			want:     nil,
 		},
