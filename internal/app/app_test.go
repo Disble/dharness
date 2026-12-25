@@ -11,14 +11,14 @@ import (
 	"github.com/Disble/dharness/internal/runner"
 )
 
-func TestHelpExplainsOptionalBunControls(t *testing.T) {
+func TestHelpExplainsBunControlDefaults(t *testing.T) {
 	for _, tc := range []struct {
 		name       string
 		args, want []string
 	}{
-		{"root", []string{"--help"}, []string{"bun-controls.json", "Bun 1.5+", "staged JS/TS paths", "working-tree contents", "whole suite", "do not replace ESLint or Vitest"}},
-		{"check", []string{"check", "--help"}, []string{"bun-controls.json", "Bun 1.5+", "staged JS/TS paths", "working-tree contents", "whole suite", "do not replace ESLint or Vitest"}},
-		{"sync", []string{"sync", "--help"}, []string{"bun-controls.json", `"test", "lint", and "check"`, "before applying"}},
+		{"root", []string{"--help"}, []string{"bun-controls.json", "Bun 1.5+", "staged JS/TS paths", "working-tree contents", "whole suite", "do not replace ESLint or Vitest", "enabled by default", "false"}},
+		{"check", []string{"check", "--help"}, []string{"bun-controls.json", "Bun 1.5+", "staged JS/TS paths", "working-tree contents", "whole suite", "do not replace ESLint or Vitest", "enabled by default", "false", "managed Vitest coverage disables Bun tests by default", `explicit "test": true is rejected`}},
+		{"sync", []string{"sync", "--help"}, []string{"bun-controls.json", `"test", "lint", and "check"`, "before applying", "enabled by default", "false"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var out bytes.Buffer

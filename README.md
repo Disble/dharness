@@ -31,7 +31,7 @@ release and builds the binaries. Nothing about a release is decided by hand.
 
 ```
 dharness sync      # set the project up, end to end; safe to re-run
-dharness check     # the commit gate: ESLint, optional Bun lint/check, react-doctor, fallow, optional Bun tests
+dharness check     # ESLint, native lint/check for Bun projects, react-doctor, fallow, then Bun tests when enabled
 dharness mutate <path...>   # find out whether these files' tests would notice the code breaking
 dharness mutate --staged    # mutate exactly the lines a staged change added, never installs Stryker
 ```
@@ -101,20 +101,25 @@ rolled back and no consumer source or parser is edited; the note disappears by
 itself on the next sync once ESLint parses those files. A run whose ESLint
 output cannot be read is reported as an unchecked question, never as clean.
 
-### Optional native Bun controls
+### Native Bun controls
 
-For a detected Bun project, commit `bun-controls.json` at the repository root.
-Each selector is an optional boolean and defaults to `false`:
+Detected Bun projects enable native lint, type checks, and tests by default.
+To override a default, commit `bun-controls.json` at the repository root. A
+missing file, empty object, or omitted selector keeps the applicable defaults.
+Set a selector to `false` to disable just that control:
 
 ```json
-{ "lint": true, "check": true, "test": false }
+{ "test": false }
 ```
 
-`dharness sync` validates the declaration before applying setup but never
-creates or rewrites it. The existing Husky or Lefthook job already calls
-`dharness check`; no second job is added. Omit the file or leave every selector
-false to keep the existing gate. Package-manager routing is unchanged,
-including `bunx` for wrapped tools.
+To run none of the native controls, set `lint`, `check`, and `test` to `false`.
+Other package managers run no native Bun controls and reject any selector set
+to `true`. Package-manager routing is unchanged, including `bunx` for wrapped
+tools.
+
+`dharness sync` validates the overrides before applying setup but never
+creates or rewrites the file. The existing Husky or Lefthook job already calls
+`dharness check`; no second job is added.
 
 `lint` and `check` are separate stages after local ESLint and before the remote
 checks. They run from the detected JS project directory with explicit staged
@@ -130,8 +135,10 @@ or compiles. With eligible targets, a missing Bun or a release older than
 `test` runs `bun --no-install test` after the other stages if JS/TS files are
 staged. It runs the whole suite in the JS project working tree, not the staged
 file list or the package's `test` script. The native controls do not replace
-ESLint or Vitest. Only `test` conflicts with dharness-managed Vitest coverage;
-it adds neither coverage nor Stryker support for Bun's runner.
+ESLint or Vitest. With dharness-managed Vitest coverage, Bun tests default to
+off while lint and type checks still default to on. An explicit `"test": true`
+conflicts with managed coverage; set it to `false` or omit the selector. This
+adds neither coverage nor Stryker support for Bun's runner.
 
 ## What it will not do
 

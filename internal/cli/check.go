@@ -33,7 +33,7 @@ const (
 // is most of why: it skips the remote executor's package-manager round trip
 // that react-doctor and fallow both pay on every run.
 //
-// Opted-in Bun lint and type checks also take explicit staged paths. They
+// Native Bun lint and type checks also take explicit staged paths. They
 // run after ESLint, before the remote tools.
 // react-doctor runs before fallow because --staged scopes it to the change,
 // so its cost tracks the diff rather than the repository. fallow follows because audit
@@ -43,7 +43,7 @@ const (
 // settled before this slice and stays open rather than being resolved here.
 // Cheapest first is not a style preference: a failure in an earlier stage
 // skips every stage behind it, and that is where most of the saving in a
-// gate that runs on every commit comes from. Opted-in Bun tests run last:
+// gate that runs on every commit comes from. Native Bun tests run last:
 // they cover the whole suite, and none needs to run if an earlier stage fails.
 //
 // One dependency this gate cannot enforce: react-doctor adopts the project's
@@ -51,15 +51,16 @@ const (
 // is read as a broken config in silence. ESLint therefore stays first when
 // installed.
 func RunCheck(args []string, stdout io.Writer) error {
-	flags := newFlagSet("check", stdout, `Run the commit gate: local ESLint, optional Bun lint and type checks,
-react-doctor, fallow, then optional Bun tests. Stops at the first failure.
+	flags := newFlagSet("check", stdout, `Run the commit gate: local ESLint, Bun lint and type checks,
+react-doctor, fallow, then Bun tests. Stops at the first failure.
 
-In bun-controls.json, opt in with "lint", "check", or "test" set to true.
+Native controls are enabled by default for detected Bun projects. Set "lint",
+"check", or "test" to false in bun-controls.json to disable that control.
 The static controls require Bun 1.5+ and take staged JS/TS paths within the
 project, excluding dharness-owned files. Like ESLint, they read working-tree
 contents, not staged contents. Tests run the whole suite from the working tree.
-These controls do not replace ESLint or Vitest; "test" cannot be combined with
-dharness-managed Vitest coverage.`)
+These controls do not replace ESLint or Vitest. dharness-managed Vitest
+coverage disables Bun tests by default; explicit "test": true is rejected.`)
 	if err := parseFlags(flags, args); err != nil {
 		return err
 	}

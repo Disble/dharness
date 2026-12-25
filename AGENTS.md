@@ -4,8 +4,8 @@ dharness is a Go binary that wraps exactly three command-line tools —
 react-doctor, fallow and StrykerJS — and owns their invocation. It does not
 reimplement what they do, does not proxy their own commands, and does not decide
 what a finding means. The gate also runs project-local commands such as ESLint,
-Vitest and opted-in Bun native tests; these are not additional remotely wrapped
-toolkits. Read `docs/design-principles.md` before proposing anything
+Vitest and native tests for detected Bun projects; these are not additional
+remotely wrapped toolkits. Read `docs/design-principles.md` before proposing anything
 structural: it holds twenty-two numbered principles, each traced to the concrete
 decision that produced it, and a change is accepted or rejected by citing them.
 
