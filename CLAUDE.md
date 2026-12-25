@@ -47,8 +47,8 @@ outside the repo and run it in a scratch project made for that run:
 
 The fixture: a tracked `frontend/package.json` and lockfile, `node_modules/` in
 `.gitignore`, and for the collision path, fallow installed locally with a
-`.fallowrc.json` whose `duplicates.mode` is `strict`, `mild`, `weak` or
-`semantic`. Anything else exits fallow 2 and the measured path degrades quietly,
+`.fallowrc.json` whose `duplication.mode` is `exact` or `loose`. The v3 spellings,
+`duplicates` and `semantic`, exit fallow 2 and the measured path degrades quietly,
 which looks like a dharness bug and is not one.
 
 And the reason it matters: `structured-reports` shipped four slices at 0.98–1.00

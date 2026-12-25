@@ -11,11 +11,23 @@ import (
 // preamble on stderr only, so stdout needs no stripping. A mutant altering
 // either flag string dies here.
 func TestFallowConfigPathAndJSONArgs(t *testing.T) {
-	if got := FallowConfigPath(); !slices.Equal(got, []string{"config", "--path"}) {
-		t.Errorf("FallowConfigPath() = %v, want [config --path]", got)
+	if got := FallowConfigPath(); !slices.Equal(got, []string{"config", "show", "--path"}) {
+		t.Errorf("FallowConfigPath() = %v, want [config show --path]", got)
 	}
-	if got := FallowConfigJSON(); !slices.Equal(got, []string{"config", "--format", "json"}) {
-		t.Errorf("FallowConfigJSON() = %v, want [config --format json]", got)
+	if got := FallowConfigJSON(); !slices.Equal(got, []string{"config", "show", "--format", "json"}) {
+		t.Errorf("FallowConfigJSON() = %v, want [config show --format json]", got)
+	}
+}
+
+// The architecture hand-off prints these two and never runs them, so nothing
+// else would notice a spelling fallow removed: v4 dropped `list --boundaries`
+// and `dead-code --boundary-violations`.
+func TestFallowBoundaryArgsUseTheV4Subcommands(t *testing.T) {
+	if got := FallowBoundaries(); !slices.Equal(got, []string{"project", "boundaries"}) {
+		t.Errorf("FallowBoundaries() = %v, want [project boundaries]", got)
+	}
+	if got := FallowBoundaryViolations(); !slices.Equal(got, []string{"architecture", "--only-rules", "boundaries"}) {
+		t.Errorf("FallowBoundaryViolations() = %v, want [architecture --only-rules boundaries]", got)
 	}
 }
 
@@ -56,34 +68,34 @@ func TestFallowAuditPinsTheBaseAndTheScope(t *testing.T) {
 	}
 }
 
-// dupes stays a whole-repository question. It exposes the same --changed-since
+// duplication stays a whole-repository question. It exposes the same --changed-since
 // and --diff-stdin flags audit does, and it deliberately takes neither: the
 // duplication ceiling is a wall rather than a ratchet, which is the only
 // reason it is a separate invocation instead of a flag on audit.
-func TestFallowDupesStaysWholeRepository(t *testing.T) {
-	got := FallowDupes()
+func TestFallowDuplicationStaysWholeRepository(t *testing.T) {
+	got := FallowDuplication()
 
-	if !slices.Equal(got, []string{"dupes"}) {
-		t.Errorf("FallowDupes() = %v, want [dupes]", got)
+	if !slices.Equal(got, []string{"duplication"}) {
+		t.Errorf("FallowDuplication() = %v, want [duplication]", got)
 	}
 }
 
-// FallowDupesReport is a pointer the gate prints and never runs, so it has to
+// FallowDuplicationReport is a pointer the gate prints and never runs, so it has to
 // name the same whole-repository command the stage runs plus the JSON form —
 // no base, no diff, nothing that would narrow the scope the reader was just
-// told about. A mutant dropping --format or folding it into FallowDupes dies
+// told about. A mutant dropping --format or folding it into FallowDuplication dies
 // here, and so does one that quietly adds a scope flag to either list.
-func TestFallowDupesReportAsksTheSameQuestionInJSON(t *testing.T) {
-	got := FallowDupesReport()
+func TestFallowDuplicationReportAsksTheSameQuestionInJSON(t *testing.T) {
+	got := FallowDuplicationReport()
 
-	if !slices.Equal(got, []string{"dupes", "--format", "json"}) {
-		t.Errorf("FallowDupesReport() = %v, want [dupes --format json]", got)
+	if !slices.Equal(got, []string{"duplication", "--format", "json"}) {
+		t.Errorf("FallowDuplicationReport() = %v, want [duplication --format json]", got)
 	}
 	// The stage's own list must not have grown a format flag: the gate runs
-	// `dupes` and reads its rendered output, and a JSON stage would make
+	// `duplication` and reads its rendered output, and a JSON stage would make
 	// dharness the interpreter of a report it currently only relays.
-	if stage := FallowDupes(); !slices.Equal(stage, []string{"dupes"}) {
-		t.Errorf("FallowDupes() = %v, want the stage to stay [dupes]", stage)
+	if stage := FallowDuplication(); !slices.Equal(stage, []string{"duplication"}) {
+		t.Errorf("FallowDuplication() = %v, want the stage to stay [duplication]", stage)
 	}
 }
 

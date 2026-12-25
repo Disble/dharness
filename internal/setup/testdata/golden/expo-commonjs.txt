@@ -148,14 +148,14 @@
 
      ### How to check the result
 
-         npx --yes fallow@latest list --boundaries
+         npx --yes fallow@latest project boundaries
 
      It prints every zone with the number of files it matched and the rules already
      expanded, and warns when a zone matched nothing — which is what a glob that
      does not fit this tree looks like. A zone with zero files is a mistake, not a
      style choice.
 
-         npx --yes fallow@latest dead-code --boundary-violations
+         npx --yes fallow@latest architecture --only-rules boundaries
 
      Then read what the declaration costs today. Violations that already exist are
      reported but do not block: the gate fails only on the ones a change
@@ -316,8 +316,8 @@ module.exports = function dharnessLayer({ plugin, dharnessReactDoctor }) {
 ---
 {
   // dharness:presets begin — rewritten by `dharness sync`; edits here are lost.
-  // generic: dharness compares structure rather than text (mode "semantic"), raises fallow's minimum number of occurrences before a clone group is reported to 3, and caps duplication at 3%. fallow's own defaults are mild, 2 and no limit, so all three are departures rather than restatements. The floor is about the report rather than the ceiling: two occurrences is usually coincidence where three is a pattern. Those values come with two limits: the occurrence floor decides which groups are reported, not the percentage the ceiling measures, so a pair that never reaches that floor can still count against the ceiling; and a structural match covers declarations that share a shape but no logic, so a reported group is a candidate to read rather than a verdict. That ceiling is borrowed from the SonarQube gate this toolchain already answers to — different algorithms, so they corroborate a signal rather than repeat each other
-  "duplicates": {"minOccurrences":3,"mode":"semantic","threshold":3},
+  // generic: dharness compares structure rather than text (mode "loose"), raises fallow's minimum number of occurrences before a clone group is reported to 3, and caps duplication at 3%. fallow's own defaults are exact, 2 and no limit, so all three are departures rather than restatements. The other three settings widen what is compared: names need not be renamed consistently for two blocks to match, and test files and symlinked paths count, all of which fallow leaves out by default. The floor is about the report rather than the ceiling: two occurrences is usually coincidence where three is a pattern. Those values come with two limits: the occurrence floor decides which groups are reported, not the percentage the ceiling measures, so a pair that never reaches that floor can still count against the ceiling; and a structural match covers declarations that share a shape but no logic, so a reported group is a candidate to read rather than a verdict. That ceiling is borrowed from the SonarQube gate this toolchain already answers to — different algorithms, so they corroborate a signal rather than repeat each other
+  "duplication": {"ignoreSymlinks":false,"minOccurrences":3,"mode":"loose","normalization":{"consistentIdentifiers":false},"tests":{"ignore":false},"threshold":3},
   // dharness:presets end
 
   // dharness writes this file; the architecture below is decided by analysis,

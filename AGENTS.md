@@ -63,10 +63,10 @@ repository and run it in a scratch git repo created for that run:
 
 The fixture needs a tracked `frontend/package.json` and lockfile, a `.gitignore`
 holding `node_modules/`, and — whenever the collision path is under test — fallow
-installed locally plus a `.fallowrc.json` whose `duplicates.mode` is one of
-`strict`, `mild`, `weak` or `semantic`. Any other value makes fallow exit 2 and
-the measured path degrades silently, which reads as a dharness defect and is not
-one.
+installed locally plus a `.fallowrc.json` whose `duplication.mode` is `exact` or
+`loose`. The `duplicates` key and the `semantic` mode belong to fallow v3: either
+makes fallow 4 exit 2 and the measured path degrades silently, which reads as a
+dharness defect and is not one.
 
 **Observable output is verified by running the binary, not by reading the
 suite.** A green suite proves the suite agrees with itself. For any change whose

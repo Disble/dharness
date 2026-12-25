@@ -203,14 +203,14 @@ func TestCheckRunsReactDoctorBeforeFallow(t *testing.T) {
 		t.Errorf("first command = %q, want react-doctor", got)
 	}
 	// Both fallow stages follow: audit answers the staged-change question —
-	// its base and its diff both come from the index — and dupes the
+	// its base and its diff both come from the index — and duplication the
 	// whole-repository one. react-doctor stays first because --staged scopes
 	// it to the diff, so its cost tracks the change.
 	//
 	// Each is named after the subcommand it runs rather than after the binary.
 	// Two stages called "fallow" made the gate print "fallow failed, so fallow
 	// did not run", a sentence about an event that did not happen.
-	for i, want := range map[int]string{1: fallowAuditStage, 2: fallowDupesStage} {
+	for i, want := range map[int]string{1: fallowAuditStage, 2: fallowDuplicationStage} {
 		if got := toolOf(captured.commands[i]); got != want {
 			t.Errorf("command %d = %q, want %q", i, got, want)
 		}
@@ -234,7 +234,7 @@ func TestCheckRunsRemoteLatestEvenWhenWrappedToolsAreInstalled(t *testing.T) {
 	want := []runner.Command{
 		{Label: "react-doctor", Name: "npx", Args: append([]string{"--yes", "react-doctor@latest"}, tool.ReactDoctorStaged()...), Dir: root},
 		{Label: fallowAuditStage, Name: "npx", Args: append([]string{"--yes", "fallow@latest"}, tool.FallowAudit()...), Dir: root},
-		{Label: fallowDupesStage, Name: "npx", Args: []string{"--yes", "fallow@latest", "dupes"}, Dir: root},
+		{Label: fallowDuplicationStage, Name: "npx", Args: []string{"--yes", "fallow@latest", "duplication"}, Dir: root},
 	}
 	if len(captured.commands) != len(want) {
 		t.Fatalf("ran %d commands, want %d: %+v", len(captured.commands), len(want), captured.commands)
@@ -1322,7 +1322,7 @@ func TestCheckAttributesOutputAndSaysWhatItSkipped(t *testing.T) {
 	// Both skipped stages are named individually. "fallow did not run" was
 	// ambiguous while two stages shared that name, and whoever reads the gate
 	// to decide what to run next cannot act on an ambiguous name.
-	if !strings.Contains(text, fallowAuditStage+" and "+fallowDupesStage+" did not run") {
+	if !strings.Contains(text, fallowAuditStage+" and "+fallowDuplicationStage+" did not run") {
 		t.Errorf("output does not name both skipped stages:\n%s", text)
 	}
 	if strings.Contains(text, "── fallow") {
@@ -1345,7 +1345,7 @@ func TestAFailingStageNamesItsSuccessorNotItself(t *testing.T) {
 	}
 
 	text := out.String()
-	want := fallowAuditStage + " failed, so " + fallowDupesStage + " did not run"
+	want := fallowAuditStage + " failed, so " + fallowDuplicationStage + " did not run"
 	if !strings.Contains(text, want) {
 		t.Errorf("output does not contain %q:\n%s", want, text)
 	}
@@ -1446,7 +1446,7 @@ func TestCheckRunsEslintFirstWhenInstalled(t *testing.T) {
 	}
 
 	if len(captured.commands) != 4 {
-		t.Fatalf("ran %d commands, want 4 (eslint, react-doctor, fallow audit, fallow dupes): %+v", len(captured.commands), captured.commands)
+		t.Fatalf("ran %d commands, want 4 (eslint, react-doctor, fallow audit, fallow duplication): %+v", len(captured.commands), captured.commands)
 	}
 
 	first := captured.commands[0]
@@ -1540,7 +1540,7 @@ func TestCheckNeverHandsEslintTheFilesDharnessGenerates(t *testing.T) {
 	}
 
 	if len(captured.commands) != 4 {
-		t.Fatalf("ran %d commands, want 4 (eslint, react-doctor, fallow audit, fallow dupes): %+v", len(captured.commands), captured.commands)
+		t.Fatalf("ran %d commands, want 4 (eslint, react-doctor, fallow audit, fallow duplication): %+v", len(captured.commands), captured.commands)
 	}
 	first := captured.commands[0]
 	if first.Label != tool.ESLint {
@@ -1558,8 +1558,8 @@ func TestCheckNeverHandsEslintTheFilesDharnessGenerates(t *testing.T) {
 	if got := toolOf(captured.commands[2]); got != fallowAuditStage {
 		t.Errorf("third command = %q, want %q", got, fallowAuditStage)
 	}
-	if got := toolOf(captured.commands[3]); got != fallowDupesStage {
-		t.Errorf("fourth command = %q, want %q", got, fallowDupesStage)
+	if got := toolOf(captured.commands[3]); got != fallowDuplicationStage {
+		t.Errorf("fourth command = %q, want %q", got, fallowDuplicationStage)
 	}
 }
 
@@ -1577,7 +1577,7 @@ func TestCheckSkipsEslintWhenEveryStagedSourceIsGenerated(t *testing.T) {
 	}
 
 	if len(captured.commands) != 3 {
-		t.Fatalf("ran %d commands, want 3 (react-doctor, fallow audit, fallow dupes): %+v", len(captured.commands), captured.commands)
+		t.Fatalf("ran %d commands, want 3 (react-doctor, fallow audit, fallow duplication): %+v", len(captured.commands), captured.commands)
 	}
 	for _, command := range captured.commands {
 		if toolOf(command) == tool.ESLint {
@@ -1636,9 +1636,9 @@ func TestEslintFailureStopsBeforeReactDoctor(t *testing.T) {
 // The duplication ceiling dharness writes is only a ceiling if something
 // enforces it, and audit does not: measured against fallow 3.14.0, a
 // repository at 80% duplication with `threshold: 3` set passes `audit` with
-// exit 0 and fails `dupes` with exit 1. audit's verdict is scoped to what the
+// exit 0 and fails `duplication` with exit 1. audit's verdict is scoped to what the
 // changeset introduces; the percentage is a whole-repository question and
-// `dupes` is the command that asks it.
+// `duplication` is the command that asks it.
 //
 // So the gate runs it as its own stage. Without this, dharness would ship a
 // number into every project's config that reads like a gate and gates
@@ -1655,11 +1655,11 @@ func TestCheckEnforcesTheDuplicationCeiling(t *testing.T) {
 	}
 
 	last := captured.commands[2]
-	if got := toolOf(last); got != fallowDupesStage {
-		t.Errorf("third command = %q, want %q", got, fallowDupesStage)
+	if got := toolOf(last); got != fallowDuplicationStage {
+		t.Errorf("third command = %q, want %q", got, fallowDuplicationStage)
 	}
-	if !slices.Contains(last.Args, "dupes") {
-		t.Errorf("the third stage is not dupes: %+v", last)
+	if !slices.Contains(last.Args, "duplication") {
+		t.Errorf("the third stage is not duplication: %+v", last)
 	}
 
 	// No --threshold on the command line: the value belongs in the config
@@ -1667,7 +1667,7 @@ func TestCheckEnforcesTheDuplicationCeiling(t *testing.T) {
 	// it. A flag here would be a number nobody can find.
 	for _, arg := range last.Args {
 		if strings.HasPrefix(arg, "--threshold") {
-			t.Errorf("dupes carries a --threshold flag; the ceiling belongs in the config, not the invocation: %+v", last)
+			t.Errorf("duplication carries a --threshold flag; the ceiling belongs in the config, not the invocation: %+v", last)
 		}
 	}
 }
@@ -1702,21 +1702,21 @@ func TestCheckFeedsFallowTheStagedDiffOnStdin(t *testing.T) {
 	}
 }
 
-// dupes is the whole-repository question and must not be handed the staged
+// duplication is the whole-repository question and must not be handed the staged
 // diff, or the ceiling would only ever measure the change.
-func TestCheckLeavesDupesUnscoped(t *testing.T) {
+func TestCheckLeavesDuplicationUnscoped(t *testing.T) {
 	captured, _ := stub(t, "src/a.ts\n")
 
 	if err := RunCheck(nil, io.Discard); err != nil {
 		t.Fatalf("RunCheck() = %v, want nil", err)
 	}
 
-	dupes := captured.commands[2]
-	if !slices.Contains(dupes.Args, "dupes") {
-		t.Fatalf("third command is not the dupes stage: %+v", dupes)
+	duplication := captured.commands[2]
+	if !slices.Contains(duplication.Args, "duplication") {
+		t.Fatalf("third command is not the duplication stage: %+v", duplication)
 	}
-	if dupes.Stdin != nil {
-		t.Error("the dupes stage carries stdin; the duplication ceiling is a whole-repository wall, not a scoped question")
+	if duplication.Stdin != nil {
+		t.Error("the duplication stage carries stdin; the duplication ceiling is a whole-repository wall, not a scoped question")
 	}
 }
 
@@ -1828,19 +1828,19 @@ func TestGateSeparatesAConfigErrorFromLintFindings(t *testing.T) {
 	}
 }
 
-// A `fallow dupes` failure is a whole-repository answer, and nothing in the raw
+// A `fallow duplication` failure is a whole-repository answer, and nothing in the raw
 // report says so. §16: the tool's output passes through uninterpreted, plus the
 // minimum to place it and a pointer to the next question — §09/§01's direct
 // signal, which is fallow's own read-only `config` subcommand rather than a
 // resolution dharness reimplements.
-func TestDupesFailureExplainsItsWholeTreeScopeAndPointsAtTheResolvedConfig(t *testing.T) {
+func TestDuplicationFailureExplainsItsWholeTreeScopeAndPointsAtTheResolvedConfig(t *testing.T) {
 	captured, root := stub(t, "src/a.ts\n")
 	writeFile(t, filepath.Join(root, "bun.lock"), "")
-	captured.fail[fallowDupesStage] = &runner.ExitError{Command: fallowDupesStage, Code: 1}
+	captured.fail[fallowDuplicationStage] = &runner.ExitError{Command: fallowDuplicationStage, Code: 1}
 
 	var out bytes.Buffer
 	if err := RunCheck(nil, &out); err == nil {
-		t.Fatal("RunCheck() = nil, want the dupes failure")
+		t.Fatal("RunCheck() = nil, want the duplication failure")
 	}
 
 	text := normalizeSpace(out.String())
@@ -1848,9 +1848,9 @@ func TestDupesFailureExplainsItsWholeTreeScopeAndPointsAtTheResolvedConfig(t *te
 		"whole-repository question",
 		"staged change",
 		"absolute ceiling",
-		"bunx fallow@latest config --path",
-		"bunx fallow@latest config --format json",
-		"bunx fallow@latest dupes --format json",
+		"bunx fallow@latest config show --path",
+		"bunx fallow@latest config show --format json",
+		"bunx fallow@latest duplication --format json",
 		"original execution output",
 		"relayed unchanged",
 		"bunx fallow@latest --help",
@@ -1883,13 +1883,13 @@ func TestDupesFailureExplainsItsWholeTreeScopeAndPointsAtTheResolvedConfig(t *te
 // fallow's error code is not a duplication verdict. The distinction is
 // one-sided because provenance is not observable: exit 2 is recognition-grade
 // as fallow's configuration-or-execution code (AGENTS.md: an unrecognized
-// `duplicates.mode` makes fallow exit 2), but the same code arrives when the
+// `duplication.mode` makes fallow exit 2), but the same code arrives when the
 // package manager's remote executor fails before fallow starts, so the note
 // says what the code is not and never which process produced it. §11 reads the
 // code, never the message; §17 leaves the verdict where it was.
-func TestDupesFailureDistinguishesAFallowErrorFromAMeasuredVerdict(t *testing.T) {
+func TestDuplicationFailureDistinguishesAFallowErrorFromAMeasuredVerdict(t *testing.T) {
 	captured, _ := stub(t, "src/a.ts\n")
-	captured.fail[fallowDupesStage] = &runner.ExitError{Command: fallowDupesStage, Code: 2}
+	captured.fail[fallowDuplicationStage] = &runner.ExitError{Command: fallowDuplicationStage, Code: 2}
 
 	var out bytes.Buffer
 	err := RunCheck(nil, &out)
@@ -1921,7 +1921,7 @@ func TestDupesFailureDistinguishesAFallowErrorFromAMeasuredVerdict(t *testing.T)
 // forbids. An unclassifiable failure stays exactly what it was.
 func TestUnrecognizedFallowExitCodeStaysUnclassified(t *testing.T) {
 	captured, _ := stub(t, "src/a.ts\n")
-	captured.fail[fallowDupesStage] = &runner.ExitError{Command: fallowDupesStage, Code: 1}
+	captured.fail[fallowDuplicationStage] = &runner.ExitError{Command: fallowDuplicationStage, Code: 1}
 
 	var out bytes.Buffer
 	err := RunCheck(nil, &out)
@@ -1966,9 +1966,9 @@ func TestDuplicationContextStaysOffPassingGatesAndOtherFailures(t *testing.T) {
 			_ = RunCheck(nil, &out)
 
 			text := normalizeSpace(out.String())
-			for _, unwanted := range []string{"absolute ceiling", "config --path", "whole-repository question"} {
+			for _, unwanted := range []string{"absolute ceiling", "config show --path", "whole-repository question"} {
 				if strings.Contains(text, unwanted) {
-					t.Errorf("%s printed duplication context that belongs to the dupes stage: %q\n%s",
+					t.Errorf("%s printed duplication context that belongs to the duplication stage: %q\n%s",
 						tc.name, unwanted, out.String())
 				}
 			}
@@ -1977,13 +1977,13 @@ func TestDuplicationContextStaysOffPassingGatesAndOtherFailures(t *testing.T) {
 }
 
 // A stage that never started has no exit code, and the scope explanation still
-// applies — `dupes` is still the question that could not be answered. It is
+// applies — `duplication` is still the question that could not be answered. It is
 // also the branch that makes the type guard load-bearing: without it this path
 // dereferences a nil ExitError instead of printing.
-func TestDupesFailureThatNeverStartedCarriesNoClassification(t *testing.T) {
+func TestDuplicationFailureThatNeverStartedCarriesNoClassification(t *testing.T) {
 	captured, _ := stub(t, "src/a.ts\n")
-	captured.fail[fallowDupesStage] = &runner.StartError{
-		Command: fallowDupesStage,
+	captured.fail[fallowDuplicationStage] = &runner.StartError{
+		Command: fallowDuplicationStage,
 		Cause:   errors.New("executable file not found in %PATH%"),
 	}
 
@@ -1996,7 +1996,7 @@ func TestDupesFailureThatNeverStartedCarriesNoClassification(t *testing.T) {
 	}
 	text := normalizeSpace(out.String())
 	if !strings.Contains(text, "absolute ceiling") {
-		t.Errorf("a dupes stage that never started dropped the scope explanation:\n%s", out.String())
+		t.Errorf("a duplication stage that never started dropped the scope explanation:\n%s", out.String())
 	}
 	if strings.Contains(text, "configuration or execution error") {
 		t.Errorf("a stage with no exit code was classified from something else:\n%s", out.String())

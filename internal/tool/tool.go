@@ -301,14 +301,18 @@ func FallowAudit() []string {
 	return []string{"audit", "--changed-since", "HEAD", "--diff-stdin"}
 }
 
-// FallowDupes enforces the duplication ceiling, which audit does not.
+// FallowDuplication enforces the duplication ceiling, which audit does not.
 //
-// Measured against fallow 3.14.0: a repository at 80% duplication with
-// `duplicates.threshold` set to 3 passes `audit` with exit 0 and fails
-// `dupes` with exit 1. audit's verdict is scoped to what the changeset
-// introduces — its `--gate` default is new-only — and a percentage over the
-// whole repository is a different question, which `dupes` is the command
-// that asks.
+// Measured against fallow 3.14.0: a repository at 80% duplication with a
+// threshold of 3 passes `audit` with exit 0 and fails the duplication command
+// with exit 1. audit's verdict is scoped to what the changeset introduces —
+// its `--gate` default is new-only — and a percentage over the whole
+// repository is a different question, which `duplication` is the command that
+// asks.
+//
+// v3 spelled this command `dupes`. v4 removed that name rather than keeping
+// an alias: measured on 4.0.1, it exits 2 and names this one. The gate always
+// runs fallow@latest, so there is one spelling here and no version check.
 //
 // No `--threshold` flag. The number lives in the config dharness owns, where
 // the project can read it, argue with it and override it; a flag here would
@@ -321,23 +325,23 @@ func FallowAudit() []string {
 // blocked until it either refactors or raises the number in its own config.
 // `--changed-since` would scope it, but it resolves a commit range and a
 // staged change is not a commit — the same reason FallowAudit passes no base.
-func FallowDupes() []string {
-	return []string{"dupes"}
+func FallowDuplication() []string {
+	return []string{"duplication"}
 }
 
-// FallowDupesReport asks the same whole-repository question as FallowDupes and
+// FallowDuplicationReport asks the same whole-repository question as FallowDuplication and
 // prints the report as JSON on stdout, which is the form a reader can consult
-// without reading a rendered one. Like FallowDupes it carries no base and no
+// without reading a rendered one. Like FallowDuplication it carries no base and no
 // diff, so the scope stays the whole repository, and it stays a separate
 // argument list rather than a flag added to the stage: the gate prints this
 // invocation and never runs it, so what the reader gets is the tool's own
 // answer rather than a second analysis dharness paid for at commit time.
 //
 // The two lists are kept in step by their tests, not by one calling the other:
-// FallowDupes must stay exactly ["dupes"] because that is what the gate runs,
+// FallowDuplication must stay exactly ["duplication"] because that is what the gate runs,
 // and this one is only ever a pointer.
-func FallowDupesReport() []string {
-	return []string{"dupes", "--format", "json"}
+func FallowDuplicationReport() []string {
+	return []string{"duplication", "--format", "json"}
 }
 
 // FallowConfigPath prints the resolved config file path, and exits 3 when
@@ -346,7 +350,7 @@ func FallowDupesReport() []string {
 // used to detect absence. Measured against the reference project: local
 // binary roughly 350 ms.
 func FallowConfigPath() []string {
-	return []string{"config", "--path"}
+	return []string{"config", "show", "--path"}
 }
 
 // FallowConfigJSON prints the fully resolved config — `extends` already
@@ -354,7 +358,7 @@ func FallowConfigPath() []string {
 // top-level keys, and the `loaded config: <path>` preamble goes to stderr,
 // so stdout needs no stripping. Roughly 350 ms on a local binary.
 func FallowConfigJSON() []string {
-	return []string{"config", "--format", "json"}
+	return []string{"config", "show", "--format", "json"}
 }
 
 // runner returns the --testRunner argument, or nothing when the project's own
@@ -595,4 +599,18 @@ func mutate(paths []string) []string {
 		return nil
 	}
 	return []string{"--mutate", strings.Join(paths, ",")}
+}
+
+// FallowBoundaries lists every declared architecture zone with the number of
+// files it matched and its expanded rules. The architecture hand-off prints
+// it; dharness never runs it.
+func FallowBoundaries() []string {
+	return []string{"project", "boundaries"}
+}
+
+// FallowBoundaryViolations reports the imports that cross a declared zone
+// today, and nothing else the architecture command would report. Printed by
+// the architecture hand-off, like FallowBoundaries.
+func FallowBoundaryViolations() []string {
+	return []string{"architecture", "--only-rules", "boundaries"}
 }
