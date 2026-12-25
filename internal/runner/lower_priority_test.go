@@ -101,7 +101,13 @@ func startTree(t *testing.T, cmd Command) runningTree {
 		}
 	})
 	waitForFile(t, pidFile)
+	// Windows can still refuse to open the file for a moment after the rename
+	// has made it visible.
 	raw, err := os.ReadFile(pidFile)
+	for deadline := time.Now().Add(5 * time.Second); err != nil && time.Now().Before(deadline); {
+		time.Sleep(20 * time.Millisecond)
+		raw, err = os.ReadFile(pidFile)
+	}
 	if err != nil {
 		t.Fatal(err)
 	}
