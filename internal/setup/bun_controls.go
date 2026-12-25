@@ -38,7 +38,7 @@ func ReadBunControls(p project.Project) (BunControls, error) {
 	isBun := p.PackageManager == "bun"
 	// Bun's runner reads Vitest suites but not vitest.config: its aliases,
 	// setupFiles and exclude are lost, so a passing suite can fail here.
-	controls := BunControls{Test: isBun && !p.Declares("vitest"), Lint: isBun, Check: isBun}
+	controls := BunControls{Test: isBun && !p.DeclaresInTree("vitest"), Lint: isBun, Check: isBun}
 	for key, value := range fields {
 		if string(value) != "true" && string(value) != "false" {
 			return BunControls{}, invalid

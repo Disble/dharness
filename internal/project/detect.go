@@ -193,6 +193,24 @@ func (p Project) Declares(name string) bool {
 	return ok
 }
 
+// DeclaresInTree is Declares asked of the whole JS project: its own manifest and
+// every tracked package.json below it, which is where a workspace keeps what its
+// members depend on. The index leaves node_modules out for free. When git cannot
+// answer, only the project's own manifest counts.
+func (p Project) DeclaresInTree(name string) bool {
+	if p.Declares(name) {
+		return true
+	}
+	out, err := gitOutput(p.Source, "ls-files", "-z", "--", "*/package.json")
+	if err != nil {
+		return false
+	}
+	return slices.ContainsFunc(splitNUL(out), func(manifest string) bool {
+		_, ok := declaredPackages(filepath.Join(p.Source, filepath.Dir(manifest)))[name]
+		return ok
+	})
+}
+
 func detectTestRunners(source string) []string {
 	packages := declaredPackages(source)
 	declared := func(name string) bool {
