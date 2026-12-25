@@ -1990,9 +1990,8 @@ func TestDuplicationFailureThatNeverStartedCarriesNoClassification(t *testing.T)
 	var out bytes.Buffer
 	err := RunCheck(nil, &out)
 
-	var start *runner.StartError
-	if !errors.As(err, &start) {
-		t.Fatalf("RunCheck() = %v, want the StartError propagated unchanged", err)
+	if want := captured.fail[fallowDuplicationStage]; err != want {
+		t.Fatalf("RunCheck() = %v, want the original %v without unrelated tool guidance", err, want)
 	}
 	text := normalizeSpace(out.String())
 	if !strings.Contains(text, "absolute ceiling") {

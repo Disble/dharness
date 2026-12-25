@@ -10,6 +10,7 @@ import (
 
 	"github.com/Disble/dharness/internal/project"
 	"github.com/Disble/dharness/internal/runner"
+	"github.com/Disble/dharness/internal/setup"
 	"github.com/Disble/dharness/internal/tool"
 )
 
@@ -18,6 +19,7 @@ import (
 const (
 	fallowAuditStage       = tool.Fallow + " audit"
 	fallowDuplicationStage = tool.Fallow + " duplication"
+	bunTestStage           = "bun test"
 )
 
 // RunCheck is the commit gate.
@@ -30,21 +32,22 @@ const (
 // that react-doctor and fallow both pay on every run.
 //
 // react-doctor runs next because --staged scopes it to the change, so its cost
-// tracks the diff rather than the repository. fallow runs last because audit
+// tracks the diff rather than the repository. fallow follows because audit
 // limits what it reports to changed files but still builds the repository graph,
 // which gives it a higher floor — the measurement above found fallow cheaper
 // than react-doctor on this reference project too, but that question was
 // settled before this slice and stays open rather than being resolved here.
 // Cheapest first is not a style preference: a failure in an earlier stage
 // skips every stage behind it, and that is where most of the saving in a
-// gate that runs on every commit comes from.
+// gate that runs on every commit comes from. Opted-in Bun tests run last:
+// they cover the whole suite, and none needs to run if an earlier stage fails.
 //
 // One dependency this gate cannot enforce: react-doctor adopts the project's
 // ESLint or oxlint JSON configuration when one exists, so a broken lint config
 // is read as a broken config in silence. Lint is not a dharness step, so
 // ordering it before this one is the hook's responsibility.
 func RunCheck(args []string, stdout io.Writer) error {
-	flags := newFlagSet("check", stdout, "Run the commit gate: ESLint, react-doctor, then fallow.")
+	flags := newFlagSet("check", stdout, "Run the commit gate: ESLint, react-doctor, then fallow and any opted-in Bun tests.")
 	if err := parseFlags(flags, args); err != nil {
 		return err
 	}
@@ -76,6 +79,11 @@ func RunCheck(args []string, stdout io.Writer) error {
 	if len(staged) == 0 {
 		fmt.Fprintln(stdout, "no staged source files, nothing to check")
 		return nil
+	}
+
+	bunTests, err := setup.BunTestsEnabled(p)
+	if err != nil {
+		return err
 	}
 
 	var stages []stage
@@ -148,6 +156,13 @@ func RunCheck(args []string, stdout io.Writer) error {
 			tool.Fallow))
 	}
 
+	if bunTests {
+		stages = append(stages, stage{
+			command: tool.BunTest(p.Source),
+			help:    tool.BunTestHelp(p.Source),
+		}.named(bunTestStage))
+	}
+
 	// Ranging over a nil slice is already a no-op, so nothing here needs to
 	// ask whether there is anything to print before deferring the loop.
 	defer func() {
@@ -172,6 +187,10 @@ func RunCheck(args []string, stdout io.Writer) error {
 					stage.label, names(skipped))
 			}
 			fmt.Fprint(stdout, pointer(stage.help))
+			var start *runner.StartError
+			if stage.label == bunTestStage && errors.As(err, &start) {
+				return fmt.Errorf("%w; install Bun 1.5 or newer on PATH, or set %q to false in bun-controls.json", err, "test")
+			}
 			return err
 		}
 	}
