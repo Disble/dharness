@@ -1381,6 +1381,7 @@ func TestFailureNamesTheToolNotItsResolvedPath(t *testing.T) {
 func TestFailureHandsOffToTheToolsOwnHelp(t *testing.T) {
 	captured, root := stub(t, "src/a.ts\n")
 	writeFile(t, filepath.Join(root, "bun.lock"), "")
+	writeFile(t, filepath.Join(root, bunControlsFile), bunControlsDisabled)
 	captured.fail["react-doctor"] = &runner.ExitError{Command: "react-doctor", Code: 1}
 
 	var out bytes.Buffer
@@ -1836,6 +1837,7 @@ func TestGateSeparatesAConfigErrorFromLintFindings(t *testing.T) {
 func TestDuplicationFailureExplainsItsWholeTreeScopeAndPointsAtTheResolvedConfig(t *testing.T) {
 	captured, root := stub(t, "src/a.ts\n")
 	writeFile(t, filepath.Join(root, "bun.lock"), "")
+	writeFile(t, filepath.Join(root, bunControlsFile), bunControlsDisabled)
 	captured.fail[fallowDuplicationStage] = &runner.ExitError{Command: fallowDuplicationStage, Code: 1}
 
 	var out bytes.Buffer

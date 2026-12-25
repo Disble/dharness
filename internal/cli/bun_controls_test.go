@@ -19,7 +19,9 @@ const (
 	bunControlsFile       = "bun-controls.json"
 	bunOptIn              = "{\n  \"test\": true\n}\n"
 	bunShapeError         = `Invalid Bun controls in bun-controls.json: expected a JSON object with only optional booleans "test", "lint", and "check"; fix or remove bun-controls.json`
-	bunStaticOptIn        = `{"lint":true,"check":true}`
+	bunStaticOptIn        = `{"test":false,"lint":true,"check":true}`
+	bunTestOnly           = `{"test":true,"lint":false,"check":false}`
+	bunControlsDisabled   = `{"test":false,"lint":false,"check":false}`
 	bunStaticProjectError = `Bun lint and type checks in bun-controls.json require a detected Bun project; track its Bun lockfile and use Bun, or set "lint" and "check" to false`
 	bunConflictError      = `Bun tests in bun-controls.json cannot be combined with managed Vitest coverage (coverage-tiers.json); set "test" to false or remove bun-controls.json`
 	checkRemoteNote       = "\nreact-doctor and fallow run at @latest, resolved from the registry once per stage — 3 times here.\nMost of the wait is that round trip rather than analysis; the gate is never\npinned, so it always runs the release the tools published.\n"
@@ -160,7 +162,7 @@ func TestCheckBunControlsNativeStage(t *testing.T) {
 			captured, root := stub(t, "frontend/a.ts\n")
 			source := filepath.Join(root, "frontend")
 			writeFile(t, filepath.Join(source, "bun.lock"), "")
-			writeFile(t, filepath.Join(root, bunControlsFile), bunOptIn)
+			writeFile(t, filepath.Join(root, bunControlsFile), bunTestOnly)
 			t.Cleanup(project.SetGitOutputForTest(func(dir string, args ...string) ([]byte, error) {
 				if args[0] == "ls-files" {
 					return []byte("frontend/bun.lock\x00"), nil
@@ -188,9 +190,8 @@ func TestCheckBunControlsNativeStage(t *testing.T) {
 
 func TestCheckBunControlsPreservesExistingGate(t *testing.T) {
 	for _, tc := range []struct{ name, config, manager, staged string }{
-		{name: "omitted Bun", manager: "bun", staged: "a.ts\n"},
-		{name: "omitted test selector", manager: "bun", config: "{}", staged: "a.ts\n"},
-		{name: "all disabled with Vitest", manager: "bun", config: `{"test":false,"lint":false,"check":false}`, staged: "a.ts\n"},
+		{name: "all disabled", manager: "bun", config: bunControlsDisabled, staged: "a.ts\n"},
+		{name: "all disabled with Vitest", manager: "bun", config: bunControlsDisabled, staged: "a.ts\n"},
 		{name: "omitted for npm", manager: "npm", staged: "a.ts\n"},
 		{name: "disabled static controls for npm", manager: "npm", config: `{"lint":false,"check":false}`, staged: "a.ts\n"},
 		{name: "enabled without staged source", manager: "bun", config: `{"test":true,"lint":true,"check":true}`},
@@ -228,7 +229,7 @@ func TestCheckBunControlsStopsBeforeNativeStage(t *testing.T) {
 	for _, tc := range []struct{ name, config, coverage, result string }{
 		{name: "invalid declaration", config: `{"lint":true,"check":null}`, result: bunShapeError},
 		{name: "coverage conflict", config: `{"test":true,"lint":true,"check":true}`, coverage: "coverage-tiers.json", result: bunConflictError},
-		{name: "earlier stage failed", config: bunOptIn},
+		{name: "earlier stage failed", config: bunTestOnly},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			captured, root := stub(t, "a.ts\n")

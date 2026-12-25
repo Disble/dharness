@@ -29,7 +29,9 @@ func RunSync(args []string, stdout io.Writer) error {
 	flags := newFlagSet("sync", stdout, `Set this project up: apply what dharness can, then hand the rest to the
 agent. Derived from the repository as it is right now, so re-running it is
 safe and reports drift. Validates optional bun-controls.json before applying;
-"test", "lint", and "check" opt in to native controls for detected Bun projects.`)
+"test", "lint", and "check" are enabled by default for detected Bun projects.
+Set a selector to false to disable it. Managed Vitest coverage disables Bun
+tests by default; explicit "test": true is rejected.`)
 	format := flags.String("format", "human", "output format: human or json")
 	if err := parseFlags(flags, args); err != nil {
 		return err

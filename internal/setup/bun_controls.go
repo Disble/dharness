@@ -13,30 +13,30 @@ import (
 
 const bunControlsManifest = "bun-controls.json"
 
-// BunControls contains the repository's opt-ins for native Bun gate stages.
+// BunControls contains the effective native Bun gate stages for the repository.
 type BunControls struct {
 	Test, Lint, Check bool
 }
 
-// ReadBunControls validates the same repository-owned opt-in for sync and check.
-// It never starts Bun or writes a setup artifact.
+// ReadBunControls resolves the project defaults and repository overrides for
+// sync and check. It never starts Bun or writes a setup artifact.
 func ReadBunControls(p project.Project) (BunControls, error) {
 	raw, err := os.ReadFile(filepath.Join(p.Root, bunControlsManifest))
-	if errors.Is(err, os.ErrNotExist) {
-		return BunControls{}, nil
-	}
-	if err != nil {
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return BunControls{}, fmt.Errorf("cannot read Bun controls in %s: %w; make the file readable or remove it", bunControlsManifest, err)
 	}
 
 	invalid := fmt.Errorf("Invalid Bun controls in %s: expected a JSON object with only optional booleans %q, %q, and %q; fix or remove %s",
 		bunControlsManifest, "test", "lint", "check", bunControlsManifest)
 	var fields map[string]json.RawMessage
-	if err := json.Unmarshal(raw, &fields); err != nil || fields == nil {
-		return BunControls{}, invalid
+	if err == nil {
+		if err := json.Unmarshal(raw, &fields); err != nil || fields == nil {
+			return BunControls{}, invalid
+		}
 	}
 
-	var controls BunControls
+	isBun := p.PackageManager == "bun"
+	controls := BunControls{Test: isBun, Lint: isBun, Check: isBun}
 	for key, value := range fields {
 		if string(value) != "true" && string(value) != "false" {
 			return BunControls{}, invalid
@@ -54,7 +54,7 @@ func ReadBunControls(p project.Project) (BunControls, error) {
 		}
 	}
 
-	if p.PackageManager != "bun" {
+	if !isBun {
 		switch {
 		case controls.Test:
 			return BunControls{}, fmt.Errorf("Bun tests in %s require a detected Bun project; track its Bun lockfile and use Bun, or set %q to false", bunControlsManifest, "test")
@@ -63,8 +63,11 @@ func ReadBunControls(p project.Project) (BunControls, error) {
 		}
 	}
 	if controls.Test && coverageTiersActivated(p) {
-		return BunControls{}, fmt.Errorf("Bun tests in %s cannot be combined with managed Vitest coverage (%s); set %q to false or remove %s",
-			bunControlsManifest, tiers.ManifestName, "test", bunControlsManifest)
+		if _, explicit := fields["test"]; explicit {
+			return BunControls{}, fmt.Errorf("Bun tests in %s cannot be combined with managed Vitest coverage (%s); set %q to false or remove %s",
+				bunControlsManifest, tiers.ManifestName, "test", bunControlsManifest)
+		}
+		controls.Test = false
 	}
 	return controls, nil
 }

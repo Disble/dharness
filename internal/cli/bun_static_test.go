@@ -15,13 +15,20 @@ import (
 
 func TestCheckBunStaticControls(t *testing.T) {
 	for _, tc := range []struct {
-		name, config, version, fail string
-		controls                    []string
-		split, vitest, noESLint     bool
+		name, config, version, fail         string
+		controls                            []string
+		split, vitest, noESLint, nativeTest bool
 	}{
-		{name: "lint without ESLint uses only usable staged paths", config: `{"lint":true}`, version: "1.5.0\r\n", controls: []string{"lint"}, noESLint: true},
-		{name: "check alone alongside Vitest", config: `{"check":true}`, version: "1.11.0\n", controls: []string{"check"}, vitest: true},
-		{name: "both controls and tests in a split project", config: `{"test":true,"lint":true,"check":true}`, version: "2.0.0\n", controls: []string{"lint", "check"}, split: true},
+		{name: "lint without ESLint uses only usable staged paths", config: `{"test":false,"lint":true,"check":false}`, version: "1.5.0\r\n", controls: []string{"lint"}, noESLint: true},
+		{name: "check alone alongside Vitest", config: `{"lint":false,"check":true}`, version: "1.11.0\n", controls: []string{"check"}, vitest: true},
+		{name: "all controls explicitly enabled in a split project", config: `{"test":true,"lint":true,"check":true}`, version: "2.0.0\n", controls: []string{"lint", "check"}, split: true, nativeTest: true},
+		{name: "no manifest in a split project", version: "1.5.0\n", controls: []string{"lint", "check"}, split: true, nativeTest: true},
+		{name: "empty object inherits all defaults", config: "{}", version: "1.5.0\n", controls: []string{"lint", "check"}, nativeTest: true},
+		{name: "false disables only lint", config: `{"lint":false}`, version: "1.5.0\n", controls: []string{"check"}, nativeTest: true},
+		{name: "false disables only check", config: `{"check":false}`, version: "1.5.0\n", controls: []string{"lint"}, nativeTest: true},
+		{name: "false disables only test", config: `{"test":false}`, version: "1.5.0\n", controls: []string{"lint", "check"}},
+		{name: "managed Vitest with no manifest suppresses only Bun test", vitest: true, version: "1.5.0\n", controls: []string{"lint", "check"}},
+		{name: "false for test alongside managed Vitest keeps static defaults", config: `{"test":false}`, vitest: true, version: "1.5.0\n", controls: []string{"lint", "check"}},
 		{name: "lint diagnostics stop the gate", config: bunStaticOptIn, version: "1.5.0\n", controls: []string{"lint", "check"}, fail: "lint"},
 		{name: "type diagnostics stop the gate", config: bunStaticOptIn, version: "1.5.0\n", controls: []string{"lint", "check"}, fail: "check"},
 	} {
@@ -46,7 +53,9 @@ func TestCheckBunStaticControls(t *testing.T) {
 			writeFile(t, filepath.Join(source, "bun.lock"), "")
 			writeFile(t, filepath.Join(source, "package.json"), `{"packageManager":"bun","scripts":{"lint":"must not run","check":"must not run"}}`)
 			writeFile(t, filepath.Join(source, "unstaged.ts"), "const unstaged = 1")
-			writeFile(t, filepath.Join(root, bunControlsFile), tc.config)
+			if tc.config != "" {
+				writeFile(t, filepath.Join(root, bunControlsFile), tc.config)
+			}
 			if tc.vitest {
 				writeFile(t, filepath.Join(root, "coverage-tiers.json"), "{}")
 			}
@@ -96,7 +105,7 @@ func TestCheckBunStaticControls(t *testing.T) {
 				assertBunResult(t, err, 19, "bun "+tc.fail+" exited with code 19", out.String(), wantOut+fmt.Sprintf(wantBunHelp, tc.fail))
 			} else {
 				wantOut += checkStages
-				if tc.split {
+				if tc.nativeTest {
 					wantOut += checkBunStage
 				}
 				if tc.noESLint {
@@ -119,7 +128,7 @@ func TestCheckBunStaticControls(t *testing.T) {
 			}
 			rest := captured.commands[len(wantArgs):]
 			if tc.fail == "" {
-				assertBunCheckCommands(t, rest, source, "bunx", tc.split)
+				assertBunCheckCommands(t, rest, source, "bunx", tc.nativeTest)
 			} else if len(rest) != 0 {
 				t.Errorf("commands after the first failure: %v", rest)
 			}
@@ -135,7 +144,8 @@ func TestCheckBunStaticRefusesUnusableRuntime(t *testing.T) {
 	}{
 		{name: "Bun missing", config: bunStaticOptIn, cause: " (could not run bun: missing executable)", probeError: &runner.StartError{Command: "bun", Cause: errors.New("missing executable")}},
 		{name: "Bun falls back to scripts", config: bunStaticOptIn, version: "1.4.2\n", cause: ` (found "1.4.2")`},
-		{name: "check alone refuses old Bun", config: `{"check":true}`, version: "1.4.2\n", cause: ` (found "1.4.2")`},
+		{name: "default controls refuse old Bun", version: "1.4.2\n", cause: ` (found "1.4.2")`},
+		{name: "check alone refuses old Bun", config: `{"test":false,"lint":false,"check":true}`, version: "1.4.2\n", cause: ` (found "1.4.2")`},
 		{name: "older major release", config: bunStaticOptIn, version: "0.99.5\n", cause: ` (found "0.99.5")`},
 		{name: "incomplete version", config: bunStaticOptIn, version: "1.5\n", cause: ` (found "1.5")`},
 		{name: "prerelease", config: bunStaticOptIn, version: "1.5.0-canary\n", cause: ` (found "1.5.0-canary")`},
@@ -145,7 +155,9 @@ func TestCheckBunStaticRefusesUnusableRuntime(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			captured, root := stub(t, "a.ts\n")
 			writeFile(t, filepath.Join(root, "package.json"), `{"packageManager":"bun","scripts":{"lint":"must not run","check":"must not run"}}`)
-			writeFile(t, filepath.Join(root, bunControlsFile), tc.config)
+			if tc.config != "" {
+				writeFile(t, filepath.Join(root, bunControlsFile), tc.config)
+			}
 			t.Cleanup(runner.SetForTest(func(cmd runner.Command, stdout, stderr io.Writer) error {
 				_ = captured.run(cmd, stdout, stderr)
 				if slices.Equal(cmd.Args, []string{"--version"}) {

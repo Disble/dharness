@@ -17,11 +17,13 @@ COMMANDS
                             rest to the agent. Derived from the repository as it
                             is right now, so re-running it is safe and reports
                             drift.
-  check                     Run the commit gate: local ESLint, optional Bun lint
-                            and type checks, react-doctor, fallow, then optional
-                            Bun tests. Stops at the first failure. An ESLint exit 2
-                            is a config that never loaded, not a lint finding.
-                            Opt in via bun-controls.json ("lint", "check", "test").
+  check                     Run the commit gate: local ESLint, Bun lint and type
+                            checks, react-doctor, fallow, then Bun tests. Stops
+                            at the first failure. An ESLint exit 2 is a config
+                            that never loaded, not a lint finding.
+                            Native controls are enabled by default for detected
+                            Bun projects. Set "lint", "check", or "test" to false
+                            in bun-controls.json to disable that control.
                             On Bun 1.5+, lint and check use staged JS/TS paths
                             outside managed .dharness/ but read working-tree
                             contents, like ESLint. Bun tests run the whole suite
