@@ -61,9 +61,9 @@ project, excluding dharness-owned files. Like ESLint, they read working-tree
 contents, not staged contents. Tests run the whole suite from the working tree.
 A project without tests passes. These controls do not replace ESLint or Vitest.
 
-Bun tests are off by default in projects that use Vitest; set "test" to true
-to run them. With dharness-managed Vitest coverage, explicit "test": true is
-rejected.`)
+Bun tests are off by default in projects that use Vitest in any package, and the
+gate says so. Set "test" to true to run them or to false to hide the notice.
+With dharness-managed Vitest coverage, explicit "test": true is rejected.`)
 	if err := parseFlags(flags, args); err != nil {
 		return err
 	}
@@ -191,6 +191,8 @@ rejected.`)
 			command: tool.BunTest(p.Source),
 			help:    tool.BunTestHelp(p.Source),
 		}.named(bunTestStage))
+	} else {
+		notices = append(notices, bun.TestNotice)
 	}
 
 	// Ranging over a nil slice is already a no-op, so nothing here needs to

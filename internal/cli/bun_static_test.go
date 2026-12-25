@@ -13,27 +13,32 @@ import (
 	"github.com/Disble/dharness/internal/runner"
 )
 
-const declaresVitest = `,"devDependencies":{"vitest":"^4.0.0"}`
+const (
+	declaresVitest     = `,"devDependencies":{"vitest":"^4.0.0"}`
+	noticeVitest       = "\nbun test did not run: a package.json in this project declares Vitest.\nIn bun-controls.json, set \"test\" to true to run it or to false to hide this notice.\n"
+	noticeManagedTiers = "\nbun test did not run: coverage-tiers.json manages Vitest coverage here.\nSet \"test\" to false in bun-controls.json to hide this notice.\n"
+)
 
 func TestCheckBunStaticControls(t *testing.T) {
 	for _, tc := range []struct {
-		name, config, version, fail, packages string
-		controls                              []string
-		split, vitest, noESLint, nativeTest   bool
+		name, config, version, fail, packages, notice string
+		controls                                      []string
+		split, vitest, noESLint, nativeTest           bool
 	}{
 		{name: "lint without ESLint uses only usable staged paths", config: `{"test":false,"lint":true,"check":false}`, version: "1.5.0\r\n", controls: []string{"lint"}, noESLint: true},
-		{name: "check alone alongside Vitest", config: `{"lint":false,"check":true}`, version: "1.11.0\n", controls: []string{"check"}, vitest: true},
+		{name: "check alone alongside Vitest", config: `{"lint":false,"check":true}`, version: "1.11.0\n", controls: []string{"check"}, vitest: true, notice: noticeManagedTiers},
 		{name: "all controls explicitly enabled in a split project", config: `{"test":true,"lint":true,"check":true}`, version: "2.0.0\n", controls: []string{"lint", "check"}, split: true, nativeTest: true},
 		{name: "no manifest in a split project", version: "1.5.0\n", controls: []string{"lint", "check"}, split: true, nativeTest: true},
 		{name: "empty object inherits all defaults", config: "{}", version: "1.5.0\n", controls: []string{"lint", "check"}, nativeTest: true},
 		{name: "false disables only lint", config: `{"lint":false}`, version: "1.5.0\n", controls: []string{"check"}, nativeTest: true},
 		{name: "false disables only check", config: `{"check":false}`, version: "1.5.0\n", controls: []string{"lint"}, nativeTest: true},
 		{name: "false disables only test", config: `{"test":false}`, version: "1.5.0\n", controls: []string{"lint", "check"}},
-		{name: "managed Vitest with no manifest suppresses only Bun test", vitest: true, version: "1.5.0\n", controls: []string{"lint", "check"}},
+		{name: "managed Vitest with no manifest suppresses only Bun test", vitest: true, notice: noticeManagedTiers, version: "1.5.0\n", controls: []string{"lint", "check"}},
 		{name: "false for test alongside managed Vitest keeps static defaults", config: `{"test":false}`, vitest: true, version: "1.5.0\n", controls: []string{"lint", "check"}},
-		{name: "empty object alongside managed Vitest suppresses only Bun test", config: "{}", vitest: true, version: "1.5.0\n", controls: []string{"lint", "check"}},
-		{name: "declared Vitest with no manifest suppresses only Bun test", packages: declaresVitest, version: "1.5.0\n", controls: []string{"lint", "check"}, split: true},
-		{name: "declared Vitest keeps the test default off beside another selector", packages: declaresVitest, config: `{"lint":false}`, version: "1.5.0\n", controls: []string{"check"}},
+		{name: "empty object alongside managed and declared Vitest suppresses only Bun test", config: "{}", vitest: true, packages: declaresVitest, notice: noticeManagedTiers, version: "1.5.0\n", controls: []string{"lint", "check"}},
+		{name: "declared Vitest with no manifest suppresses only Bun test", packages: declaresVitest, notice: noticeVitest, version: "1.5.0\n", controls: []string{"lint", "check"}, split: true},
+		{name: "false for test in a project that declares Vitest hides the notice", packages: declaresVitest, config: `{"test":false}`, version: "1.5.0\n", controls: []string{"lint", "check"}},
+		{name: "declared Vitest keeps the test default off beside another selector", packages: declaresVitest, notice: noticeVitest, config: `{"lint":false}`, version: "1.5.0\n", controls: []string{"check"}},
 		{name: "explicit test runs Bun in a project that declares Vitest", packages: declaresVitest, config: `{"test":true}`, version: "1.5.0\n", controls: []string{"lint", "check"}, nativeTest: true},
 		{name: "lint diagnostics stop the gate", config: bunStaticOptIn, version: "1.5.0\n", controls: []string{"lint", "check"}, fail: "lint"},
 		{name: "type diagnostics stop the gate", config: bunStaticOptIn, version: "1.5.0\n", controls: []string{"lint", "check"}, fail: "check"},
@@ -117,6 +122,7 @@ func TestCheckBunStaticControls(t *testing.T) {
 				if tc.noESLint {
 					wantOut += checkNoESLint
 				}
+				wantOut += tc.notice
 				assertBunResult(t, err, 0, "", out.String(), wantOut)
 			}
 			if len(captured.commands) < len(wantArgs) {
