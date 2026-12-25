@@ -141,8 +141,9 @@ tests yet passes. The native controls do not replace ESLint or Vitest.
 
 In a project that declares Vitest, Bun tests default to off while lint and type
 checks still default to on: Bun's runner does not read `vitest.config`, so its
-aliases, `setupFiles` and `exclude` would not apply. Set `"test": true` to run
-them anyway. With dharness-managed Vitest coverage that explicit `true` is an
+aliases, `setupFiles` and `exclude` would not apply. `dharness check` prints a
+notice when this happens. Set `"test": true` to run them anyway, or `false` to
+hide the notice. With dharness-managed Vitest coverage that explicit `true` is an
 error; set it to `false` or omit the selector. This adds neither coverage nor
 Stryker support for Bun's runner.
 

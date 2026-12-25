@@ -66,8 +66,8 @@ func TestBunTestDefaultFollowsVitestAcrossTheProjectTree(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if want := (BunControls{Test: tc.want, Lint: true, Check: true}); got != want {
-				t.Errorf("ReadBunControls() = %+v, want %+v", got, want)
+			if got.Test != tc.want || !got.Lint || !got.Check {
+				t.Errorf("ReadBunControls() = %+v, want Test=%v with lint and check on", got, tc.want)
 			}
 		})
 	}
