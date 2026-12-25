@@ -103,7 +103,8 @@ output cannot be read is reported as an unchecked question, never as clean.
 
 ### Native Bun controls
 
-Detected Bun projects enable native lint, type checks, and tests by default.
+Detected Bun projects enable native lint, type checks, and tests by default,
+except that tests stay off when the project's `package.json` declares Vitest.
 To override a default, commit `bun-controls.json` at the repository root. A
 missing file, empty object, or omitted selector keeps the applicable defaults.
 Set a selector to `false` to disable just that control:
@@ -132,13 +133,17 @@ Neither control installs dependencies, runs package scripts, rewrites files,
 or compiles. With eligible targets, a missing Bun or a release older than
 **1.5.0** stops the gate before either static control runs.
 
-`test` runs `bun --no-install test` after the other stages if JS/TS files are
-staged. It runs the whole suite in the JS project working tree, not the staged
-file list or the package's `test` script. The native controls do not replace
-ESLint or Vitest. With dharness-managed Vitest coverage, Bun tests default to
-off while lint and type checks still default to on. An explicit `"test": true`
-conflicts with managed coverage; set it to `false` or omit the selector. This
-adds neither coverage nor Stryker support for Bun's runner.
+`test` runs `bun --no-install test --pass-with-no-tests` after the other stages
+if JS/TS files are staged. It runs the whole suite in the JS project working
+tree, not the staged file list or the package's `test` script. A project with no
+tests yet passes. The native controls do not replace ESLint or Vitest.
+
+In a project that uses Vitest, Bun tests default to off while lint and type
+checks still default to on: Bun's runner does not read `vitest.config`, so its
+aliases, `setupFiles` and `exclude` would not apply. Set `"test": true` to run
+them anyway. With dharness-managed Vitest coverage that explicit `true` is an
+error; set it to `false` or omit the selector. This adds neither coverage nor
+Stryker support for Bun's runner.
 
 ## What it will not do
 
