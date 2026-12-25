@@ -3,7 +3,9 @@
 dharness is a Go binary that wraps exactly three command-line tools —
 react-doctor, fallow and StrykerJS — and owns their invocation. It does not
 reimplement what they do, does not proxy their own commands, and does not decide
-what a finding means. Read `docs/design-principles.md` before proposing anything
+what a finding means. The gate also runs project-local commands such as ESLint,
+Vitest and opted-in Bun native tests; these are not additional remotely wrapped
+toolkits. Read `docs/design-principles.md` before proposing anything
 structural: it holds twenty-two numbered principles, each traced to the concrete
 decision that produced it, and a change is accepted or rejected by citing them.
 
@@ -36,7 +38,7 @@ adds another dependency has to argue against the stdlib-only boundary first.
 ## Repo-owned rules with no equivalent below
 
 **Every product invocation lives in `internal/tool`.** The flags dharness passes
-to react-doctor, fallow and StrykerJS are the product. Repository development
+to the wrapped tools and local gate commands are the product. Repository development
 tools under `tools/` own their own tested process boundary and never add a fourth
 wrapped CLI to dharness.
 

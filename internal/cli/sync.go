@@ -26,7 +26,7 @@ import (
 // reads the repository a second time or recomputes anything; the flag only
 // picks which of the two already-built renderings reaches stdout.
 func RunSync(args []string, stdout io.Writer) error {
-	flags := newFlagSet("sync", stdout, "Set this project up: apply what dharness can, then hand the rest to the\nagent. Derived from the repository as it is right now, so re-running it is\nsafe and reports drift.")
+	flags := newFlagSet("sync", stdout, "Set this project up: apply what dharness can, then hand the rest to the\nagent. Derived from the repository as it is right now, so re-running it is\nsafe and reports drift. Validates optional bun-controls.json before applying.")
 	format := flags.String("format", "human", "output format: human or json")
 	if err := parseFlags(flags, args); err != nil {
 		return err
@@ -52,6 +52,9 @@ func RunSync(args []string, stdout io.Writer) error {
 				"nothing for adoption to attach to: no .git/hooks to install the hook into and\n"+
 				"nothing to commit .dharness/ to. Run it from inside a repository.",
 			dir)
+	}
+	if _, err := setup.BunTestsEnabled(p); err != nil {
+		return err
 	}
 	if !p.HasSource() {
 		fmt.Fprintln(stdout, noSourceMessage(p))
