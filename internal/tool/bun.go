@@ -11,8 +11,9 @@ import (
 )
 
 // BunTest runs the native test suite without installing missing dependencies.
+// A project with no tests yet passes; Bun would otherwise exit 1 and block it.
 func BunTest(dir string) runner.Command {
-	return command("bun", "bun", dir, "--no-install", "test")
+	return command("bun", "bun", dir, "--no-install", "test", "--pass-with-no-tests")
 }
 
 // BunTestHelp points to the native runner's own help, never a package script.

@@ -30,8 +30,8 @@ func RunSync(args []string, stdout io.Writer) error {
 agent. Derived from the repository as it is right now, so re-running it is
 safe and reports drift. Validates optional bun-controls.json before applying;
 "test", "lint", and "check" are enabled by default for detected Bun projects.
-Set a selector to false to disable it. Managed Vitest coverage disables Bun
-tests by default; explicit "test": true is rejected.`)
+Set a selector to false to disable it. Bun tests are off by default in projects
+that use Vitest; with managed Vitest coverage, explicit "test": true is rejected.`)
 	format := flags.String("format", "human", "output format: human or json")
 	if err := parseFlags(flags, args); err != nil {
 		return err

@@ -59,8 +59,11 @@ Native controls are enabled by default for detected Bun projects. Set "lint",
 The static controls require Bun 1.5+ and take staged JS/TS paths within the
 project, excluding dharness-owned files. Like ESLint, they read working-tree
 contents, not staged contents. Tests run the whole suite from the working tree.
-These controls do not replace ESLint or Vitest. dharness-managed Vitest
-coverage disables Bun tests by default; explicit "test": true is rejected.`)
+A project without tests passes. These controls do not replace ESLint or Vitest.
+
+Bun tests are off by default in projects that use Vitest; set "test" to true
+to run them. With dharness-managed Vitest coverage, explicit "test": true is
+rejected.`)
 	if err := parseFlags(flags, args); err != nil {
 		return err
 	}

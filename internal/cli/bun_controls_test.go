@@ -284,7 +284,7 @@ func assertBunCheckCommands(t *testing.T, commands []runner.Command, source, exe
 			t.Errorf("command %d = %+v, want %s in %s", i, cmd, labels[i], source)
 		}
 		if labels[i] == "bun test" {
-			if cmd.Name != "bun" || !slices.Equal(cmd.Args, []string{"--no-install", "test"}) {
+			if cmd.Name != "bun" || !slices.Equal(cmd.Args, []string{"--no-install", "test", "--pass-with-no-tests"}) {
 				t.Errorf("wrong Bun invocation: %+v", cmd)
 			}
 		} else if cmd.Name != executor {

@@ -13,11 +13,13 @@ import (
 	"github.com/Disble/dharness/internal/runner"
 )
 
+const declaresVitest = `,"devDependencies":{"vitest":"^4.0.0"}`
+
 func TestCheckBunStaticControls(t *testing.T) {
 	for _, tc := range []struct {
-		name, config, version, fail         string
-		controls                            []string
-		split, vitest, noESLint, nativeTest bool
+		name, config, version, fail, packages string
+		controls                              []string
+		split, vitest, noESLint, nativeTest   bool
 	}{
 		{name: "lint without ESLint uses only usable staged paths", config: `{"test":false,"lint":true,"check":false}`, version: "1.5.0\r\n", controls: []string{"lint"}, noESLint: true},
 		{name: "check alone alongside Vitest", config: `{"lint":false,"check":true}`, version: "1.11.0\n", controls: []string{"check"}, vitest: true},
@@ -29,6 +31,10 @@ func TestCheckBunStaticControls(t *testing.T) {
 		{name: "false disables only test", config: `{"test":false}`, version: "1.5.0\n", controls: []string{"lint", "check"}},
 		{name: "managed Vitest with no manifest suppresses only Bun test", vitest: true, version: "1.5.0\n", controls: []string{"lint", "check"}},
 		{name: "false for test alongside managed Vitest keeps static defaults", config: `{"test":false}`, vitest: true, version: "1.5.0\n", controls: []string{"lint", "check"}},
+		{name: "empty object alongside managed Vitest suppresses only Bun test", config: "{}", vitest: true, version: "1.5.0\n", controls: []string{"lint", "check"}},
+		{name: "declared Vitest with no manifest suppresses only Bun test", packages: declaresVitest, version: "1.5.0\n", controls: []string{"lint", "check"}, split: true},
+		{name: "declared Vitest keeps the test default off beside another selector", packages: declaresVitest, config: `{"lint":false}`, version: "1.5.0\n", controls: []string{"check"}},
+		{name: "explicit test runs Bun in a project that declares Vitest", packages: declaresVitest, config: `{"test":true}`, version: "1.5.0\n", controls: []string{"lint", "check"}, nativeTest: true},
 		{name: "lint diagnostics stop the gate", config: bunStaticOptIn, version: "1.5.0\n", controls: []string{"lint", "check"}, fail: "lint"},
 		{name: "type diagnostics stop the gate", config: bunStaticOptIn, version: "1.5.0\n", controls: []string{"lint", "check"}, fail: "check"},
 	} {
@@ -51,7 +57,7 @@ func TestCheckBunStaticControls(t *testing.T) {
 				}))
 			}
 			writeFile(t, filepath.Join(source, "bun.lock"), "")
-			writeFile(t, filepath.Join(source, "package.json"), `{"packageManager":"bun","scripts":{"lint":"must not run","check":"must not run"}}`)
+			writeFile(t, filepath.Join(source, "package.json"), `{"packageManager":"bun","scripts":{"lint":"must not run","check":"must not run"}`+tc.packages+`}`)
 			writeFile(t, filepath.Join(source, "unstaged.ts"), "const unstaged = 1")
 			if tc.config != "" {
 				writeFile(t, filepath.Join(root, bunControlsFile), tc.config)

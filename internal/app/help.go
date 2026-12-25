@@ -27,8 +27,9 @@ COMMANDS
                             On Bun 1.5+, lint and check use staged JS/TS paths
                             outside managed .dharness/ but read working-tree
                             contents, like ESLint. Bun tests run the whole suite
-                            from the working tree. These controls do not replace
-                            ESLint or Vitest; see dharness check --help.
+                            from the working tree, and are off by default in
+                            projects that use Vitest. These controls do not
+                            replace ESLint or Vitest; see dharness check --help.
   mutate <path...>          Run mutation testing over the given files, to find
                             out whether their tests would notice the code
                             breaking. Use it once those tests are green.
