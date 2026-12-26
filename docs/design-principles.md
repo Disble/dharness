@@ -144,8 +144,8 @@ que esta medición no revisó (`docs/learning-log.md`, 12 de agosto de 2026).
 localmente o no lo resuelve en absoluto — la segunda excepción registrada, con
 la misma forma que la de ESLint pero un desenlace distinto cuando el binario
 local falta. La medición de `effective` (el valor que fallow realmente
-resuelve para una clave en colisión) corre `fallow config --path` y `fallow
-config --format json` a través de `p.LocalBinary(tool.Fallow)` únicamente,
+resuelve para una clave en colisión) corre `fallow config show --path` y
+`fallow config show --format json` a través de `p.LocalBinary(tool.Fallow)` únicamente,
 sin volver al ejecutor remoto que `check.go` sigue usando para su propia fase
 de fallow: `bunx`/`npx`/`pnpm dlx` alcanzan la red, y la regla ya registrada en
 `internal/tool/tool.go:101-103` — que una ruta rutinaria no debe alcanzarla —

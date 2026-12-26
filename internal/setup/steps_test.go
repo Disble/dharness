@@ -379,13 +379,13 @@ func TestCollisionsClassifiesEffectiveByFieldsNotWholeValue(t *testing.T) {
 		{
 			name:     "every dharness field kept",
 			declared: `{"duplication":{"mode":"exact"}}`,
-			resolved: `{"duplication":{"ignoreSymlinks":false,"minOccurrences":3,"mode":"loose","normalization":{"consistentIdentifiers":false},"tests":{"ignore":false},"threshold":3}}`,
+			resolved: `{"duplication":{"ignore":["**/*.test.*","**/*.spec.*","**/__tests__/**","**/__mocks__/**"],"ignoreSymlinks":false,"minOccurrences":3,"mode":"loose","normalization":{"consistentIdentifiers":false},"tests":{"ignore":false},"threshold":3}}`,
 			want:     stringPtr("ours"),
 		},
 		{
 			name:     "a mix of kept and lost fields",
 			declared: `{"duplication":{"mode":"exact"}}`,
-			resolved: `{"duplication":{"ignoreSymlinks":false,"minOccurrences":3,"mode":"exact","normalization":{"consistentIdentifiers":false},"tests":{"ignore":false},"threshold":3}}`,
+			resolved: `{"duplication":{"ignore":["**/*.test.*","**/*.spec.*","**/__tests__/**","**/__mocks__/**"],"ignoreSymlinks":false,"minOccurrences":3,"mode":"exact","normalization":{"consistentIdentifiers":false},"tests":{"ignore":false},"threshold":3}}`,
 			want:     stringPtr("mixed"),
 		},
 		{
@@ -395,13 +395,13 @@ func TestCollisionsClassifiesEffectiveByFieldsNotWholeValue(t *testing.T) {
 			// declaration as a mixture.
 			name:     "the same number written another way",
 			declared: `{"duplication":{"mode":"exact"}}`,
-			resolved: `{"duplication":{"ignoreSymlinks":false,"minOccurrences":3,"mode":"loose","normalization":{"consistentIdentifiers":false},"tests":{"ignore":false},"threshold":3.0}}`,
+			resolved: `{"duplication":{"ignore":["**/*.test.*","**/*.spec.*","**/__tests__/**","**/__mocks__/**"],"ignoreSymlinks":false,"minOccurrences":3,"mode":"loose","normalization":{"consistentIdentifiers":false},"tests":{"ignore":false},"threshold":3.0}}`,
 			want:     stringPtr("ours"),
 		},
 		{
 			name:     "every dharness field lost",
 			declared: `{"duplication":{"mode":"exact"}}`,
-			resolved: `{"duplication":{"ignoreSymlinks":true,"minOccurrences":1,"mode":"exact","normalization":{},"tests":{"ignore":true},"threshold":1}}`,
+			resolved: `{"duplication":{"ignore":[],"ignoreSymlinks":true,"minOccurrences":1,"mode":"exact","normalization":{},"tests":{"ignore":true},"threshold":1}}`,
 			want:     stringPtr("theirs"),
 		},
 		{

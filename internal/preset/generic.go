@@ -25,7 +25,7 @@ func (generic) Scope() Scope { return Root }
 // duplication, expressed with fallow's own keys rather than with anything
 // dharness invented — this is configuration, not a feature.
 //
-// Each of the six departs from a fallow default, measured on 4.0.1. A key
+// Each of the seven departs from a fallow default, measured on 4.0.1. A key
 // that only restated a default would be noise every adopting repository has
 // to maintain and re-read whenever fallow adds a rule, which is why the
 // defensive nine-rule pin that once sat beside this was dropped: if a default
@@ -38,12 +38,15 @@ func (generic) Scope() Scope { return Root }
 //	consistentIdentifiers  fallow: true     → dharness: false (in loose mode)
 //	tests.ignore           fallow: true     → dharness: false
 //	ignoreSymlinks         fallow: true     → dharness: false
+//	ignore                 fallow: none     → dharness: v3's test patterns
 //
 // v4 renamed the key from `duplicates` and replaced v3's "semantic" mode; it
 // rejects either old spelling with exit 2. "loose" without consistent
 // identifiers is what matches what "semantic" matched. ignoreSymlinks keeps
-// v3's own default, and tests.ignore asks outright for the test files this
-// gate is meant to check instead of leaving them to a default.
+// v3's own default. ignore and tests.ignore keep the files v3 measured: it
+// skipped *.test.*, *.spec.*, __tests__ and __mocks__ but read test/ and
+// tests/, while v4 leaves every test file out unless told otherwise. Without
+// the patterns an upgrade alone took a real project from 2.9% to 15.2%.
 //
 // Loose compares structure rather than text, so it still finds the
 // copy-paste that has since diverged — which is the copy-paste that survives
@@ -92,9 +95,10 @@ func (generic) Detect(project.Project) (Match, bool) {
 					"normalization":  map[string]any{"consistentIdentifiers": false},
 					"tests":          map[string]any{"ignore": false},
 					"ignoreSymlinks": false,
+					"ignore":         []string{"**/*.test.*", "**/*.spec.*", "**/__tests__/**", "**/__mocks__/**"},
 				},
 				Because: fmt.Sprintf(
-					"dharness compares structure rather than text (mode %q), raises fallow's minimum number of occurrences before a clone group is reported to %d, and caps duplication at %d%%. fallow's own defaults are exact, 2 and no limit, so all three are departures rather than restatements. The other three settings widen what is compared: names need not be renamed consistently for two blocks to match, and test files and symlinked paths count, all of which fallow leaves out by default. The floor is about the report rather than the ceiling: two occurrences is usually coincidence where three is a pattern. Those values come with two limits: the occurrence floor decides which groups are reported, not the percentage the ceiling measures, so a pair that never reaches that floor can still count against the ceiling; and a structural match covers declarations that share a shape but no logic, so a reported group is a candidate to read rather than a verdict. That ceiling is borrowed from the SonarQube gate this toolchain already answers to — different algorithms, so they corroborate a signal rather than repeat each other",
+					"dharness compares structure rather than text (mode %q), raises fallow's minimum number of occurrences before a clone group is reported to %d, and caps duplication at %d%%. fallow's own defaults are exact, 2 and no limit, so all three are departures rather than restatements. The other four settings keep the scope fallow 3 had: names need not be renamed consistently for two blocks to match, symlinked paths and test/ directories count, and *.test.*, *.spec.*, __tests__ and __mocks__ do not. The floor is about the report rather than the ceiling: two occurrences is usually coincidence where three is a pattern. Those values come with two limits: the occurrence floor decides which groups are reported, not the percentage the ceiling measures, so a pair that never reaches that floor can still count against the ceiling; and a structural match covers declarations that share a shape but no logic, so a reported group is a candidate to read rather than a verdict. That ceiling is borrowed from the SonarQube gate this toolchain already answers to — different algorithms, so they corroborate a signal rather than repeat each other",
 					duplicationMode, duplicationOccurrences, duplicationCeiling),
 			}},
 		},

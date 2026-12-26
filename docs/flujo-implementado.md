@@ -315,7 +315,7 @@ flowchart TD
 
     P1 --> V1["se comprueba leyendo el archivo: ¿está la línea?"]
     P2 --> V2["se comprueba mirando el disco: ¿está el directorio de la skill?"]
-    P3 --> V3["se comprueba con un comando: fallow list --boundaries"]
+    P3 --> V3["se comprueba con un comando: fallow project boundaries"]
 
     V1 --> Z["nadie confirma nada: dharness relee en la corrida siguiente y el paso deja de aparecer en sync"]
     V2 --> Z
@@ -375,7 +375,7 @@ decisión en detectada, por defecto o de gusto, y se niega a proponer boundaries
 
 **Todo prompt nombra su propia comprobación.** El veredicto no es nunca que el
 modelo diga que lo hizo: o el paso deja de aparecer en `sync` porque el archivo
-ya tiene la línea, o hay un comando —`fallow list --boundaries`— cuya salida se
+ya tiene la línea, o hay un comando —`fallow project boundaries`— cuya salida se
 lee. La IA edita; no decide si pasó.
 
 ### Qué existe hoy
@@ -402,7 +402,7 @@ tenido que anotarlo.
 | Reglas propias declaradas | `doctor.config.json` nombra el plugin y sus reglas | Se edita esa declaración |
 | Gate cableado | Algún hook invoca `dharness check` | El hook se borra, se reescribe, o pasa a llamar a un comando que ya no existe |
 | Herramientas del agente | La skill de react-doctor y `fallow-mcp` registrados | Se cambia de agente, o se borra la configuración del MCP |
-| Arquitectura declarada | `.dharness/fallow.jsonc` declara `boundaries` y el proyecto lo extiende | Se borra la configuración. **No** cuando queda vieja: eso solo lo ve `fallow list --boundaries` |
+| Arquitectura declarada | `.dharness/fallow.jsonc` declara `boundaries` y el proyecto lo extiende | Se borra la configuración. **No** cuando queda vieja: eso solo lo ve `fallow project boundaries` |
 | Archivos propios al día | Los de `.dharness/` dicen lo que escribe la versión de dharness instalada, y `rules.json` conserva los umbrales y flags que el proyecto decidió | Se actualiza el binario y sus defaults o su gate cambiaron |
 
 ---
