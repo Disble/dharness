@@ -183,6 +183,15 @@ repository root, then repeat it with `--write`:
 
     fallow migrate v4 --config <path to the project's fallow config>
 
+Two settings need a decision the migration does not make:
+
+- **You set `duplicates.ignoreDefaults: false` to measure those test files.** In
+  fallow 4 that option no longer covers them, so they would silently stop being
+  measured. Add `"ignore": []` to your own `duplication` block.
+- **You add a `duplication.ignore` list by hand.** It replaces dharness's list
+  instead of extending it. Repeat `**/*.test.*`, `**/*.spec.*`,
+  `**/__tests__/**` and `**/__mocks__/**` in yours to keep those files out.
+
 If fallow is installed in the project, update it to 4 as well: `sync` asks that
 local copy which values are in force, and an older one cannot answer.
 

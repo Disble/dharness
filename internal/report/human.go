@@ -488,7 +488,7 @@ const declaredSideIndent = 15
 // resolvedNote marks the project side of a collision as fallow's resolved
 // value rather than the text the project actually wrote, whenever it was
 // actually measured (setup.Collisions only ever populates Theirs.Value from
-// `fallow config --format json` — the fully resolved config, every default
+// `fallow config show --format json` — the fully resolved config, every default
 // filled in, never the declared text). A run measured against a real
 // project made the gap concrete: dharness's own declared value carried 3
 // fields, fallow's resolved value for the same key carried 15. Printed side
