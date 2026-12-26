@@ -549,7 +549,7 @@ func TestApplyUpgradesAPreV4RegionAndASecondRunKeepsIt(t *testing.T) {
 		after[run] = string(raw)
 	}
 
-	const want = `"duplication": {"ignoreSymlinks":false,"minOccurrences":3,"mode":"loose","normalization":{"consistentIdentifiers":false},"tests":{"ignore":false},"threshold":3},`
+	const want = `"duplication": {"ignore":["**/*.test.*","**/*.spec.*","**/__tests__/**","**/__mocks__/**"],"ignoreSymlinks":false,"minOccurrences":3,"mode":"loose","normalization":{"consistentIdentifiers":false},"tests":{"ignore":false},"threshold":3},`
 	if !strings.Contains(after[0], want) {
 		t.Errorf("the upgraded region does not carry %s:\n%s", want, after[0])
 	}

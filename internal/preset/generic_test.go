@@ -88,18 +88,19 @@ func TestGenericCarriesTheDuplicationCeiling(t *testing.T) {
 		{"normalization", map[string]any{"consistentIdentifiers": false}},
 		{"tests", map[string]any{"ignore": false}},
 		{"ignoreSymlinks", false},
+		{"ignore", []string{"**/*.test.*", "**/*.spec.*", "**/__tests__/**", "**/__mocks__/**"}},
 	} {
 		if !reflect.DeepEqual(value[want.key], want.value) {
 			t.Errorf("%s = %v, want %v", want.key, value[want.key], want.value)
 		}
 	}
-	if len(value) != 6 {
-		t.Errorf("duplication carries %d keys, want exactly the 6 above: %v", len(value), value)
+	if len(value) != 7 {
+		t.Errorf("duplication carries %d keys, want exactly the 7 above: %v", len(value), value)
 	}
 
 	// The evidence must say the two measurements are not the same one, or the
 	// number reads as a ported gate rather than a companion signal.
-	for _, expected := range []string{"loose", "3", "different", "test files"} {
+	for _, expected := range []string{"loose", "3", "different", "*.test.*"} {
 		if !strings.Contains(found.Because, expected) {
 			t.Errorf("Because = %q, want it to carry %q", found.Because, expected)
 		}

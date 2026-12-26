@@ -173,13 +173,18 @@ neither can: whether the tests would notice the code breaking.
 dharness runs `fallow@latest` and speaks fallow 4's commands and configuration.
 After upgrading dharness, run `dharness sync` once: it rewrites the marked region
 of `.dharness/fallow.jsonc` from `duplicates` to `duplication`, keeping the 3%
-ceiling and the three-occurrence floor, with test files included.
+ceiling, the three-occurrence floor and the files fallow 3 measured: `*.test.*`,
+`*.spec.*`, `__tests__` and `__mocks__` stay out, `test/` and `tests/` stay in.
 
-A project's own fallow config is not migrated. If `.fallowrc.json`,
-`.fallowrc.jsonc` or `fallow.toml` still uses fallow 3 keys, such as `duplicates`,
-fallow 4 exits 2 until you update that file yourself. If fallow is installed in the
-project, update it to 4 as well: `sync` asks that local copy which values are in
-force, and an older one cannot answer.
+A project's own fallow config is not migrated. If it still uses fallow 3 names,
+such as `duplicates` or the rule `dev-dependencies-in-production`, fallow 4 exits 2
+until you update that file yourself. To preview the changes, run this from the
+repository root, then repeat it with `--write`:
+
+    fallow migrate v4 --config <path to the project's fallow config>
+
+If fallow is installed in the project, update it to 4 as well: `sync` asks that
+local copy which values are in force, and an older one cannot answer.
 
 ### The line-count thresholds
 
