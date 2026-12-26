@@ -73,11 +73,18 @@ func TestCheckBunSkipsFilesOutsideTheTsconfig(t *testing.T) {
 			checked: []string{"vite.config.ts"},
 		},
 		{
-			name:    "the project has no files at all",
-			staged:  []string{"src/a.ts"},
-			outside: []string{"src/a.ts"},
+			name:    "a solution that owns no files itself",
+			staged:  []string{"eslint.config.js"},
+			outside: []string{"eslint.config.js"},
 			listing: "bundled:///libs/lib.d.ts\n",
+			note:    note + "    eslint.config.js\n",
+		},
+		{
+			name:    "an outside member file does not hide the included one it is named like",
+			staged:  []string{"src/a.ts", "packages/m/src/a.ts"},
+			outside: []string{"packages/m/src/a.ts"},
 			checked: []string{"src/a.ts"},
+			note:    note + "    packages/m/src/a.ts\n",
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -226,7 +233,8 @@ func TestCheckRealBunSkipsOnlyWhatTheTsconfigLeavesOut(t *testing.T) {
 		{name: "a missing extends", tsconfig: `{"include":["src"],"extends":"./gone.json"}`, source: good, staged: []string{"vite.config.ts"}, want: "TS5083", fails: true},
 		{name: "a missing extends under Claude Code", agent: "CLAUDECODE", tsconfig: `{"include":["src"],"extends":"./gone.json"}`, source: good, staged: []string{"vite.config.ts"}, want: "TS5083", fails: true},
 		{name: "an include that matches nothing", tsconfig: `{"include":["scr"]}`, source: bad, staged: []string{"src/a.ts"}, want: "TS18003", fails: true},
-		{name: "a missing reference", tsconfig: `{"files":[],"references":[{"path":"./gone"}]}`, source: bad, staged: []string{"src/a.ts"}, want: "is not in the project", fails: true},
+		{name: "a solution with only an outside file staged", tsconfig: `{"files":[],"references":[{"path":"./tsconfig.app.json"}]}`, source: good, staged: []string{"eslint.config.js"}, want: "    eslint.config.js\n"},
+		{name: "a type error in a referenced project", tsconfig: `{"files":[],"references":[{"path":"./tsconfig.app.json"}]}`, source: bad, staged: []string{"src/a.ts", "eslint.config.js"}, want: "TS2322", fails: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			for _, name := range []string{"CLAUDECODE", "AGENT", "REPL_ID"} {
@@ -240,13 +248,14 @@ func TestCheckRealBunSkipsOnlyWhatTheTsconfigLeavesOut(t *testing.T) {
 			}
 			_, root := stub(t, strings.Join(tc.staged, "\n")+"\n")
 			for file, content := range map[string]string{
-				"package.json":     `{"packageManager":"bun"}`,
-				bunControlsFile:    `{"lint":false,"test":false}`,
-				"tsconfig.json":    tc.tsconfig,
-				"eslint.config.js": "export default [];\n",
-				"vite.config.ts":   "export default {};\n",
-				"src/a.ts":         tc.source,
-				"src/a.test.ts":    good,
+				"package.json":      `{"packageManager":"bun"}`,
+				bunControlsFile:     `{"lint":false,"test":false}`,
+				"tsconfig.json":     tc.tsconfig,
+				"tsconfig.app.json": `{"include":["src"]}`,
+				"eslint.config.js":  "export default [];\n",
+				"vite.config.ts":    "export default {};\n",
+				"src/a.ts":          tc.source,
+				"src/a.test.ts":     good,
 			} {
 				writeFile(t, filepath.Join(root, filepath.FromSlash(file)), content)
 			}
