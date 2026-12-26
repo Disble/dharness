@@ -41,12 +41,14 @@ func BunCheck(dir string, targets []string) []runner.Command {
 //
 // Bun answers this itself, tsconfig by tsconfig, when it lists files instead of
 // type checking them. Anything else it prints, such as a tsconfig.json it cannot
-// read, or a listing without a single file, means the answer cannot be trusted:
-// every path stays included and BunCheck reports the problem. So does a changed
-// message, which makes the gate block a file rather than skip it.
+// read, means the answer cannot be trusted: every path stays included and
+// BunCheck reports the problem. So does a changed message, which makes the gate
+// block a file rather than skip it.
 //
-// A reference to a missing project prints nothing of its own, so it goes unseen
-// when Bun lists files of another project beside it.
+// Bun prints nothing about a reference that is missing, cannot be read or
+// matches no files, and lists nothing for a sound solution either when no staged
+// file belongs to it. Those broken references therefore go unseen here: their
+// files are skipped, and named like any other.
 func BunCheckTargets(dir string, targets []string) (included, excluded []string) {
 	var out bytes.Buffer
 	for _, probe := range bunBatches("bun", dir, targets, "--no-install", "check", "--no-script", "--no-follow-imports", "--listFilesOnly", "--") {
@@ -54,7 +56,6 @@ func BunCheckTargets(dir string, targets []string) (included, excluded []string)
 	}
 
 	var outside []string
-	listed := false
 	for line := range strings.Lines(out.String()) {
 		line = strings.TrimRight(line, "\r\n")
 		// For an agent, Bun wraps the message in <error> lines instead of
@@ -63,15 +64,10 @@ func BunCheckTargets(dir string, targets []string) (included, excluded []string)
 		switch {
 		case named:
 			outside = append(outside, strings.TrimPrefix(strings.TrimPrefix(path, "error: "), "'"))
-		case filepath.IsAbs(line):
-			listed = true
-		case line == "<error>", line == "</error>", strings.HasPrefix(line, "bundled:"):
+		case filepath.IsAbs(line), line == "<error>", line == "</error>", strings.HasPrefix(line, "bundled:"):
 		default:
 			return targets, nil
 		}
-	}
-	if !listed {
-		return targets, nil
 	}
 	for _, target := range targets {
 		if slices.ContainsFunc(outside, func(path string) bool { return isTarget(path, dir, target) }) {
