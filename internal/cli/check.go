@@ -134,16 +134,10 @@ With dharness-managed Vitest coverage, explicit "test": true is rejected.`)
 	}
 
 	if len(targets) > 0 && bun.Lint {
-		stages = append(stages, stage{
-			command: tool.BunLint(p.Source, targets),
-			help:    tool.BunStaticHelp(p.Source, "lint"),
-		}.named(bunLintStage))
+		stages = append(stages, stage{label: bunLintStage, help: tool.BunStaticHelp(p.Source, "lint")})
 	}
 	if len(targets) > 0 && bun.Check {
-		stages = append(stages, stage{
-			command: tool.BunCheck(p.Source, targets),
-			help:    tool.BunStaticHelp(p.Source, "check"),
-		}.named(bunCheckStage))
+		stages = append(stages, stage{label: bunCheckStage, help: tool.BunStaticHelp(p.Source, "check")})
 	}
 
 	stages = append(stages, remoteStage(p, tool.ReactDoctor, tool.ReactDoctorStaged()...))
@@ -218,7 +212,18 @@ With dharness-managed Vitest coverage, explicit "test": true is rejected.`)
 		// out where one report ends and the next begins.
 		fmt.Fprintf(stdout, "\n── %s ──\n", stage.label)
 
-		if err := runner.Run(stage.command, stdout, stdout); err != nil {
+		// Bun's static stages are built here rather than above: asking Bun which
+		// files a tsconfig.json includes is only safe after the version check.
+		commands := []runner.Command{stage.command}
+		switch stage.label {
+		case bunLintStage:
+			commands = tool.BunLint(p.Source, targets)
+		case bunCheckStage:
+			included, excluded := tool.BunCheckTargets(p.Source, targets)
+			fmt.Fprint(stdout, bunCheckSkippedNote(excluded))
+			commands = tool.BunCheck(p.Source, included)
+		}
+		if err := runAll(commands, stdout); err != nil {
 			fmt.Fprint(stdout, eslintConfigErrorNote(stage, err))
 			fmt.Fprint(stdout, fallowDuplicationFailureNote(stage, p, err))
 			if skipped := stages[index+1:]; len(skipped) > 0 {
@@ -235,6 +240,28 @@ With dharness-managed Vitest coverage, explicit "test": true is rejected.`)
 	}
 
 	return nil
+}
+
+// runAll runs every command of one stage, so a long list of files split in
+// batches still reports all its findings, and returns the first failure.
+func runAll(commands []runner.Command, stdout io.Writer) error {
+	var first error
+	for _, command := range commands {
+		if err := runner.Run(command, stdout, stdout); first == nil {
+			first = err
+		}
+	}
+	return first
+}
+
+// bunCheckSkippedNote names the staged files nothing type checked, because a
+// green stage would otherwise read as if it had covered them.
+func bunCheckSkippedNote(files []string) string {
+	if len(files) == 0 {
+		return ""
+	}
+	return "\nbun check skipped these staged files, which their tsconfig.json does not include:\n    " +
+		strings.Join(files, "\n    ") + "\n"
 }
 
 // eslintConfigErrorCode is ESLint's own exit code for a configuration it

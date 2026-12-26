@@ -129,7 +129,9 @@ JS/TS paths inside that project, excluding the `.dharness/` directory dharness
 owns. As with ESLint, Git supplies the **filenames** but the tools read
 **working-tree contents**: unstaged edits to a staged file are checked, and
 unstaged-only files are not passed as targets. `check` reports diagnostics only
-for the supplied paths, not their imports.
+for the supplied paths, not their imports. It skips and names staged files their
+`tsconfig.json` does not include, such as an `eslint.config.js` without `allowJs`;
+to have one checked, include it there.
 Neither control installs dependencies, runs package scripts, rewrites files,
 or compiles. With eligible targets, a missing Bun or a release older than
 **1.5.0** stops the gate before either static control runs.
