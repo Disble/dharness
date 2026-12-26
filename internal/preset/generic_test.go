@@ -72,9 +72,10 @@ func TestGenericCarriesTheDuplicationCeiling(t *testing.T) {
 		t.Fatalf("duplication value = %T, want an object carrying fallow's own keys", found.Value)
 	}
 
-	// Each of the six departs from a fallow default, measured on 4.0.1: mode
+	// Each of the seven departs from a fallow default, measured on 4.0.1: mode
 	// is "exact", minOccurrences is 2, there is no threshold, loose requires
-	// consistent identifiers, and test files and symlinked paths are left out.
+	// consistent identifiers, test files and symlinked paths are left out, and
+	// ignore is empty.
 	// A key that only restated a default would be noise to maintain in every
 	// adopting repository — the reason the nine-rule pin this originally
 	// shipped beside was dropped.
