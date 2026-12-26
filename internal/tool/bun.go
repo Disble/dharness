@@ -40,32 +40,60 @@ func BunCheck(dir string, targets []string) []runner.Command {
 // eslint.config.js without allowJs, or vite.config.ts beside an include of src.
 //
 // Bun answers this itself, tsconfig by tsconfig, when it lists files instead of
-// type checking them. Its other diagnostics are dropped because BunCheck
-// reports them again. A path it does not name stays included, so if the message
-// ever changes the gate blocks a file rather than skipping it.
+// type checking them. Anything else it prints, such as a tsconfig.json it cannot
+// read, or a listing without a single file, means the answer cannot be trusted:
+// every path stays included and BunCheck reports the problem. So does a changed
+// message, which makes the gate block a file rather than skip it.
+//
+// A reference to a missing project prints nothing of its own, so it goes unseen
+// when Bun lists files of another project beside it.
 func BunCheckTargets(dir string, targets []string) (included, excluded []string) {
 	var out bytes.Buffer
 	for _, probe := range bunBatches("bun", dir, targets, "--no-install", "check", "--no-script", "--no-follow-imports", "--listFilesOnly", "--") {
 		_ = runner.Run(probe, &out, io.Discard)
 	}
 
-	var outside []os.FileInfo
+	var outside []string
+	listed := false
 	for line := range strings.Lines(out.String()) {
+		line = strings.TrimRight(line, "\r\n")
+		// For an agent, Bun wraps the message in <error> lines instead of
+		// starting it with "error: ".
 		path, _, named := strings.Cut(line, "' is not in the project '")
-		if info, err := os.Stat(strings.TrimPrefix(path, "error: '")); named && err == nil {
-			outside = append(outside, info)
+		switch {
+		case named:
+			outside = append(outside, strings.TrimPrefix(strings.TrimPrefix(path, "error: "), "'"))
+		case filepath.IsAbs(line):
+			listed = true
+		case line == "<error>", line == "</error>", strings.HasPrefix(line, "bundled:"):
+		default:
+			return targets, nil
 		}
 	}
+	if !listed {
+		return targets, nil
+	}
 	for _, target := range targets {
-		// Bun prints a resolved absolute path, so compare files, not spellings.
-		info, err := os.Stat(filepath.Join(dir, target))
-		if err == nil && slices.ContainsFunc(outside, func(other os.FileInfo) bool { return os.SameFile(info, other) }) {
+		if slices.ContainsFunc(outside, func(path string) bool { return isTarget(path, dir, target) }) {
 			excluded = append(excluded, target)
 		} else {
 			included = append(included, target)
 		}
 	}
 	return included, excluded
+}
+
+// isTarget reports whether path is how Bun spells target. Only the directory is
+// compared as a file, because Bun may resolve it to another spelling. Comparing
+// the whole path that way would take a link for the file it points to.
+func isTarget(path, dir, target string) bool {
+	root, ok := strings.CutSuffix(path, "/"+target)
+	if !ok {
+		return false
+	}
+	want, wantErr := os.Stat(dir)
+	got, gotErr := os.Stat(root + "/")
+	return wantErr == nil && gotErr == nil && os.SameFile(want, got)
 }
 
 // bunPathBytes bounds the paths in one invocation. Windows accepts 32767
