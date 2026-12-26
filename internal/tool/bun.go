@@ -45,10 +45,10 @@ func BunCheck(dir string, targets []string) []runner.Command {
 // BunCheck reports the problem. So does a changed message, which makes the gate
 // block a file rather than skip it.
 //
-// Bun prints nothing about a reference that is missing, cannot be read or
-// matches no files, and lists nothing for a sound solution either when no staged
-// file belongs to it. Those broken references therefore go unseen here: their
-// files are skipped, and named like any other.
+// Bun answers for the project it selects, the nearest tsconfig.json, and says
+// nothing about a referenced one it did not select. A broken reference, or an
+// enclosing tsconfig.json that includes the file, therefore goes unseen here:
+// the file is skipped, and named like any other.
 func BunCheckTargets(dir string, targets []string) (included, excluded []string) {
 	var out bytes.Buffer
 	for _, probe := range bunBatches("bun", dir, targets, "--no-install", "check", "--no-script", "--no-follow-imports", "--listFilesOnly", "--") {
