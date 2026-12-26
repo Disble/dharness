@@ -187,7 +187,8 @@ Two settings need a decision the migration does not make:
 
 - **You set `duplicates.ignoreDefaults: false` to measure those test files.** In
   fallow 4 that option no longer covers them, so they would silently stop being
-  measured. Add `"ignore": []` to your own `duplication` block.
+  measured. Unless your `duplication` block already has its own `ignore` list, add
+  `"ignore": []` to it.
 - **You add a `duplication.ignore` list by hand.** It replaces dharness's list
   instead of extending it. Repeat `**/*.test.*`, `**/*.spec.*`,
   `**/__tests__/**` and `**/__mocks__/**` in yours to keep those files out.
