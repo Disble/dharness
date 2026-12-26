@@ -5,6 +5,9 @@ import (
 	"fmt"
 	goversion "go/version"
 	"io"
+	"os"
+	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/Disble/dharness/internal/runner"
@@ -22,14 +25,69 @@ func BunTestHelp(dir string) runner.Command {
 }
 
 // BunLint lints only the supplied paths without invoking a package script.
-func BunLint(dir string, targets []string) runner.Command {
-	return command("bun", "bun", dir, append([]string{"--no-install", "lint", "--no-script", "--"}, targets...)...)
+func BunLint(dir string, targets []string) []runner.Command {
+	return bunBatches("bun lint", dir, targets, "--no-install", "lint", "--no-script", "--")
 }
 
 // BunCheck reports diagnostics only for the supplied paths, without invoking
-// a package script.
-func BunCheck(dir string, targets []string) runner.Command {
-	return command("bun", "bun", dir, append([]string{"--no-install", "check", "--no-script", "--no-follow-imports", "--"}, targets...)...)
+// a package script. Give it only paths BunCheckTargets says are included.
+func BunCheck(dir string, targets []string) []runner.Command {
+	return bunBatches("bun check", dir, targets, "--no-install", "check", "--no-script", "--no-follow-imports", "--")
+}
+
+// BunCheckTargets separates the paths their tsconfig.json includes from the
+// ones it leaves out, which make `bun check` exit 1 whatever they contain:
+// eslint.config.js without allowJs, or vite.config.ts beside an include of src.
+//
+// Bun answers this itself, tsconfig by tsconfig, when it lists files instead of
+// type checking them. Its other diagnostics are dropped because BunCheck
+// reports them again. A path it does not name stays included, so if the message
+// ever changes the gate blocks a file rather than skipping it.
+func BunCheckTargets(dir string, targets []string) (included, excluded []string) {
+	var out bytes.Buffer
+	for _, probe := range bunBatches("bun", dir, targets, "--no-install", "check", "--no-script", "--no-follow-imports", "--listFilesOnly", "--") {
+		_ = runner.Run(probe, &out, io.Discard)
+	}
+
+	var outside []os.FileInfo
+	for line := range strings.Lines(out.String()) {
+		path, _, named := strings.Cut(line, "' is not in the project '")
+		if info, err := os.Stat(strings.TrimPrefix(path, "error: '")); named && err == nil {
+			outside = append(outside, info)
+		}
+	}
+	for _, target := range targets {
+		// Bun prints a resolved absolute path, so compare files, not spellings.
+		info, err := os.Stat(filepath.Join(dir, target))
+		if err == nil && slices.ContainsFunc(outside, func(other os.FileInfo) bool { return os.SameFile(info, other) }) {
+			excluded = append(excluded, target)
+		} else {
+			included = append(included, target)
+		}
+	}
+	return included, excluded
+}
+
+// bunPathBytes bounds the paths in one invocation. Windows accepts 32767
+// characters for bun.exe but only 8191 for the bun.cmd npm installs; the rest
+// is room for the fixed arguments.
+const bunPathBytes = 6000
+
+// bunBatches spreads targets over as many invocations as the bound requires.
+func bunBatches(label, dir string, targets []string, args ...string) []runner.Command {
+	var commands []runner.Command
+	var size int
+	for _, target := range targets {
+		cost := len(target) + 3 // the separating space and a pair of quotes
+		if len(commands) == 0 || size+cost > bunPathBytes {
+			commands = append(commands, command(label, "bun", dir, args...))
+			size = 0
+		}
+		size += cost
+		last := &commands[len(commands)-1]
+		last.Args = append(slices.Clip(last.Args), target)
+	}
+	return commands
 }
 
 // BunStaticHelp points to the builtin's help without invoking a package script.

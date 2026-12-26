@@ -101,6 +101,7 @@ func TestCheckBunStaticControls(t *testing.T) {
 				args := []string{"--no-install", control, "--no-script"}
 				if control == "check" {
 					args = append(args, "--no-follow-imports")
+					wantArgs = append(wantArgs, append(append(slices.Clone(args), "--listFilesOnly", "--"), targets...))
 				}
 				wantArgs = append(wantArgs, append(append(args, "--"), targets...))
 				if control == tc.fail {
