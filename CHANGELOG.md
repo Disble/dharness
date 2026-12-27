@@ -1,5 +1,26 @@
 # Changelog
 
+## [1.17.0](https://github.com/Disble/dharness/compare/v1.16.0...v1.17.0) (2026-12-27)
+
+
+### Features
+
+* **check:** add opt-in Bun lint and type checks ([4b17780](https://github.com/Disble/dharness/commit/4b1778050983ef6a08950e88e078d061b20b053c))
+* **check:** enable native Bun controls by default in Bun projects ([157834d](https://github.com/Disble/dharness/commit/157834df0eb4a9657b1640a16f907dd806099d5a))
+* **check:** say when Vitest turns the default Bun tests off ([0d922a1](https://github.com/Disble/dharness/commit/0d922a1a56cba82b9481f1f4f6e6fb492bda314e))
+* **check:** support opt-in native Bun tests ([f132ae6](https://github.com/Disble/dharness/commit/f132ae6c2a3ed63938f79e90b81ee4527909e6c9))
+
+
+### Bug Fixes
+
+* **check:** detect Vitest in workspace packages before running Bun tests ([01be820](https://github.com/Disble/dharness/commit/01be820a2ad6509387875c84e63ceabb50712019))
+* **check:** keep the default Bun tests from blocking valid projects ([c682faf](https://github.com/Disble/dharness/commit/c682faf975866bfa29df1d1ec1915ca71f2815f7))
+* **check:** skip files outside tsconfig.json in Bun type checks ([76cdb5e](https://github.com/Disble/dharness/commit/76cdb5e8853be830ff49a331b8dcfff539a51714))
+* **check:** skip outside files in solution-style projects ([ac46575](https://github.com/Disble/dharness/commit/ac4657501c008d34e3117e6ddf527457e997bcdc))
+* **check:** trust Bun's file listing only when it is complete ([da4fe61](https://github.com/Disble/dharness/commit/da4fe6181a0fb65b9eec75f2b7becbb1ac55f023))
+* **fallow:** keep fallow 3's file scope in the duplication gate ([b209ec9](https://github.com/Disble/dharness/commit/b209ec970116677ee5c3148f2523a79552fd7875))
+* **fallow:** support the v4 duplication gate ([1253881](https://github.com/Disble/dharness/commit/1253881adb17ba61dcf766f36af05ffcd1735ac0))
+
 ## [1.16.0](https://github.com/Disble/dharness/compare/v1.15.0...v1.16.0) (2026-12-11)
 
 
