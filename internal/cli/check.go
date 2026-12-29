@@ -56,6 +56,13 @@ react-doctor, fallow, then Bun tests. Stops at the first failure.
 
 Native controls are enabled by default for detected Bun projects. Set "lint",
 "check", or "test" to false in bun-controls.json to disable that control.
+
+Each staged file reads bun-controls.json from its own directory up to the
+repository root. The closest file that sets a selector wins; a selector it omits
+is inherited. The workspace you run from decides whether tests run, and disabling
+"lint" or "check" there also covers staged files outside it. The output names the
+workspace file that turned lint or type checks off.
+
 The static controls require Bun 1.5+ and take staged JS/TS paths within the
 project, excluding dharness-owned files. Like ESLint, they read working-tree
 contents, not staged contents. Tests run the whole suite from the working tree.
@@ -97,7 +104,15 @@ With dharness-managed Vitest coverage, explicit "test": true is rejected.`)
 		return nil
 	}
 
-	bun, err := setup.ReadBunControls(p)
+	files, err := p.StagedSourceFilesFromSource()
+	if err != nil {
+		return err
+	}
+	// Share ESLint's explicit path scope with Bun's static controls.
+	// Remote tools still see the full staged change.
+	targets := tool.ESLintTargets(eslintOwnedDir(p), files)
+
+	bun, err := setup.ReadBunControls(p, targets)
 	if err != nil {
 		return err
 	}
@@ -109,16 +124,6 @@ With dharness-managed Vitest coverage, explicit "test": true is rejected.`)
 	// question at sync time, and the two are independent by construction — one
 	// asks about wiring, this one asks about running what is already wired.
 	eslintPath := p.LocalBinary(tool.ESLint)
-	var targets []string
-	if eslintPath != "" || bun.Lint || bun.Check {
-		files, err := p.StagedSourceFilesFromSource()
-		if err != nil {
-			return err
-		}
-		// Share ESLint's explicit path scope with Bun's static controls.
-		// Remote tools still see the full staged change.
-		targets = tool.ESLintTargets(eslintOwnedDir(p), files)
-	}
 	if eslintPath != "" {
 		if len(targets) > 0 {
 			stages = append(stages, localStage(p, tool.ESLint, eslintPath, tool.ESLintStaged(targets)...))
@@ -133,12 +138,13 @@ With dharness-managed Vitest coverage, explicit "test": true is rejected.`)
 			tool.ESLint))
 	}
 
-	if len(targets) > 0 && bun.Lint {
+	if len(bun.Lint) > 0 {
 		stages = append(stages, stage{label: bunLintStage, help: tool.BunStaticHelp(p.Source, "lint")})
 	}
-	if len(targets) > 0 && bun.Check {
+	if len(bun.Check) > 0 {
 		stages = append(stages, stage{label: bunCheckStage, help: tool.BunStaticHelp(p.Source, "check")})
 	}
+	notices = append(notices, bun.StaticNotices...)
 
 	stages = append(stages, remoteStage(p, tool.ReactDoctor, tool.ReactDoctorStaged()...))
 
@@ -217,9 +223,9 @@ With dharness-managed Vitest coverage, explicit "test": true is rejected.`)
 		commands := []runner.Command{stage.command}
 		switch stage.label {
 		case bunLintStage:
-			commands = tool.BunLint(p.Source, targets)
+			commands = tool.BunLint(p.Source, bun.Lint)
 		case bunCheckStage:
-			included, excluded := tool.BunCheckTargets(p.Source, targets)
+			included, excluded := tool.BunCheckTargets(p.Source, bun.Check)
 			fmt.Fprint(stdout, bunCheckSkippedNote(excluded))
 			commands = tool.BunCheck(p.Source, included)
 		}

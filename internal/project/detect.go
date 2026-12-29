@@ -38,6 +38,12 @@ type Project struct {
 	TestRunner     string
 	YarnPnP        bool
 
+	// From is the directory dharness was run from, relative to Root with forward
+	// slashes, and "." at Root itself. Source cannot answer that question: a
+	// workspace has no lockfile of its own, so standing in one still resolves
+	// Source to the directory that holds the shared lockfile.
+	From string
+
 	// InRepository reports whether Root came from git or is merely the
 	// directory dharness was run in. Detection records the answer; deciding
 	// what a missing repository means belongs to the command that needs one.

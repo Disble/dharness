@@ -16,9 +16,9 @@ func TestHelpExplainsBunControlDefaults(t *testing.T) {
 		name       string
 		args, want []string
 	}{
-		{"root", []string{"--help"}, []string{"bun-controls.json", "Bun 1.5+", "staged JS/TS paths", "working-tree contents", "whole suite", "do not replace ESLint or Vitest", "enabled by default", "false"}},
-		{"check", []string{"check", "--help"}, []string{"bun-controls.json", "Bun 1.5+", "staged JS/TS paths", "working-tree contents", "whole suite", "do not replace ESLint or Vitest", "enabled by default", "false", "Bun tests are off by default in projects that use Vitest", "A project without tests passes", `explicit "test": true is rejected`}},
-		{"sync", []string{"sync", "--help"}, []string{"bun-controls.json", `"test", "lint", and "check"`, "before applying", "enabled by default", "false"}},
+		{"root", []string{"--help"}, []string{"bun-controls.json", "Bun 1.5+", "staged JS/TS paths", "working-tree contents", "whole suite", "do not replace ESLint or Vitest", "enabled by default", "false", "at the repository root or in a workspace; the closest wins"}},
+		{"check", []string{"check", "--help"}, []string{"bun-controls.json", "Bun 1.5+", "staged JS/TS paths", "working-tree contents", "whole suite", "do not replace ESLint or Vitest", "enabled by default", "false", "Bun tests are off by default in projects that use Vitest", "A project without tests passes", `explicit "test": true is rejected`, "from its own directory up to the repository root", "The closest file that sets a selector wins", "also covers staged files outside it"}},
+		{"sync", []string{"sync", "--help"}, []string{"bun-controls.json", `"test", "lint", and "check"`, "before applying", "enabled by default", "false", "repository root and in workspaces"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var out bytes.Buffer

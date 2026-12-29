@@ -23,7 +23,8 @@ COMMANDS
                             that never loaded, not a lint finding.
                             Native controls are enabled by default for detected
                             Bun projects. Set "lint", "check", or "test" to false
-                            in bun-controls.json to disable that control.
+                            in bun-controls.json to disable that control, at the
+                            repository root or in a workspace; the closest wins.
                             On Bun 1.5+, lint and check use staged JS/TS paths
                             outside managed .dharness/ but read working-tree
                             contents, like ESLint. Bun tests run the whole suite

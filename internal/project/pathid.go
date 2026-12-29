@@ -39,21 +39,30 @@ func sameDirectory(left, right string) bool {
 // answered — by the deepest ancestor that does exist. The walk is bounded by
 // the number of separators in path and ends at the volume root.
 func contains(root, path string) bool {
+	_, ok := descend(root, path)
+	return ok
+}
+
+// descend is contains with the way down: path relative to root, with forward
+// slashes and "." for root itself. The names are the ones path was spelled
+// with, because only the comparison against root needs an identity.
+func descend(root, path string) (string, bool) {
 	rootInfo, err := os.Stat(root)
 	if err != nil || !rootInfo.IsDir() {
-		return false
+		return "", false
 	}
-	current, err := filepath.Abs(path)
+	start, err := filepath.Abs(path)
 	if err != nil {
-		return false
+		return "", false
 	}
-	for {
+	for current := start; ; {
 		if info, err := os.Stat(current); err == nil && info.IsDir() && os.SameFile(rootInfo, info) {
-			return true
+			rel, err := filepath.Rel(current, start)
+			return filepath.ToSlash(rel), err == nil
 		}
 		parent := filepath.Dir(current)
 		if parent == current {
-			return false
+			return "", false
 		}
 		current = parent
 	}
