@@ -54,6 +54,10 @@ func RunCheck(args []string, stdout io.Writer) error {
 	flags := newFlagSet("check", stdout, `Run the commit gate: local ESLint, Bun lint and type checks,
 react-doctor, fallow, then Bun tests. Stops at the first failure.
 
+The local ESLint is the project directory's install when it has one, and
+otherwise each staged file's closest workspace install, run from that
+workspace. Staged files with no install or no flat config there are named.
+
 Native controls are enabled by default for detected Bun projects. Set "lint",
 "check", or "test" to false in bun-controls.json to disable that control.
 
@@ -133,9 +137,19 @@ With dharness-managed Vitest coverage, explicit "test": true is rejected.`)
 				tool.ESLint, project.Dir))
 		}
 	} else {
-		notices = append(notices, fmt.Sprintf(
-			"\n%s did not run: no local install was found under node_modules/.bin.\nInstall it as a project dependency to add it to the gate.\n",
-			tool.ESLint))
+		groups, uncovered, installed := eslintWorkspaces(p, targets)
+		if len(groups) > 0 {
+			stages = append(stages, workspaceEslintStage(groups))
+		}
+		if !installed {
+			notices = append(notices, fmt.Sprintf(
+				"\n%s did not run: no local install was found under node_modules/.bin.\nInstall it as a project dependency to add it to the gate.\n",
+				tool.ESLint))
+		} else if len(uncovered) > 0 {
+			notices = append(notices, fmt.Sprintf(
+				"\n%s did not run on %d staged file(s), which no workspace covers with both an ESLint install and a flat config:\n    %s\n",
+				tool.ESLint, len(uncovered), strings.Join(uncovered, "\n    ")))
+		}
 	}
 
 	if len(bun.Lint) > 0 {
@@ -177,7 +191,7 @@ With dharness-managed Vitest coverage, explicit "test": true is rejected.`)
 		// ceiling dharness writes — a ceiling audit does not enforce, which is
 		// the only reason this is a separate invocation rather than a flag.
 		audit := remoteStage(p, tool.Fallow, tool.FallowAudit()...).named(fallowAuditStage)
-		audit.command.Stdin = bytes.NewReader(diff)
+		audit.commands[0].Stdin = bytes.NewReader(diff)
 		stages = append(stages, audit,
 			remoteStage(p, tool.Fallow, tool.FallowDuplication()...).named(fallowDuplicationStage))
 	} else {
@@ -188,8 +202,8 @@ With dharness-managed Vitest coverage, explicit "test": true is rejected.`)
 
 	if bun.Test {
 		stages = append(stages, stage{
-			command: tool.BunTest(p.Source),
-			help:    tool.BunTestHelp(p.Source),
+			commands: []runner.Command{tool.BunTest(p.Source)},
+			help:     tool.BunTestHelp(p.Source),
 		}.named(bunTestStage))
 	} else {
 		notices = append(notices, bun.TestNotice)
@@ -220,7 +234,7 @@ With dharness-managed Vitest coverage, explicit "test": true is rejected.`)
 
 		// Bun's static stages are built here rather than above: asking Bun which
 		// files a tsconfig.json includes is only safe after the version check.
-		commands := []runner.Command{stage.command}
+		commands := stage.commands
 		switch stage.label {
 		case bunLintStage:
 			commands = tool.BunLint(p.Source, bun.Lint)
@@ -276,6 +290,62 @@ func bunCheckSkippedNote(files []string) string {
 // exits 2 and lints nothing, and one lint error exits 1.
 const eslintConfigErrorCode = 2
 
+// eslintGroup is one directory ESLint runs from, with its own installed
+// binary and the staged files rebased to that directory.
+type eslintGroup struct {
+	dir    string
+	binary string
+	files  []string
+}
+
+// eslintWorkspaces groups each target under the closest directory at or above
+// its own that installs ESLint and has a config ESLint would find. It keeps
+// first-appearance order for groups and staged order for files, and reports
+// the targets left out and whether any target found an install at all.
+func eslintWorkspaces(p project.Project, targets []string) (groups []eslintGroup, uncovered []string, installed bool) {
+	index := map[string]int{}
+	for _, target := range targets {
+		dir, bin, ok := p.LocalBinaryFor(tool.ESLint, target)
+		if !ok {
+			uncovered = append(uncovered, target)
+			continue
+		}
+		installed = true
+		if !setup.HasFlatESLintConfig(dir, p.Root) {
+			uncovered = append(uncovered, target)
+			continue
+		}
+		at, seen := index[dir]
+		if !seen {
+			at = len(groups)
+			index[dir] = at
+			groups = append(groups, eslintGroup{dir: dir, binary: bin})
+		}
+		rel, err := filepath.Rel(dir, filepath.Join(p.Source, filepath.FromSlash(target)))
+		if err != nil {
+			rel = target
+		}
+		groups[at].files = append(groups[at].files, filepath.ToSlash(rel))
+	}
+	return groups, uncovered, installed
+}
+
+// workspaceEslintStage runs one ESLint invocation per workspace group under a
+// single stage label, so every workspace reports even if one fails.
+func workspaceEslintStage(groups []eslintGroup) stage {
+	commands := make([]runner.Command, 0, len(groups))
+	for _, group := range groups {
+		commands = append(commands, tool.Installed(tool.ESLint, group.binary, group.dir, tool.ESLintStaged(group.files)...))
+	}
+	first := groups[0]
+	return stage{
+		label:           tool.ESLint,
+		commands:        commands,
+		help:            tool.Installed(tool.ESLint, first.binary, first.dir, "--help"),
+		workspaceEslint: true,
+	}
+}
+
 // eslintConfigErrorNote separates the two things an ESLint failure can mean.
 //
 // The gate is right either way — it stops, and it exits with the tool's own
@@ -301,6 +371,13 @@ func eslintConfigErrorNote(s stage, err error) string {
 	var exit *runner.ExitError
 	if !errors.As(err, &exit) || exit.Code != eslintConfigErrorCode {
 		return ""
+	}
+	if s.workspaceEslint {
+		return "\n" + tool.ESLint + ` exited with a configuration error, not lint findings:
+it could not load a workspace's config, so none of the staged files in that
+workspace were linted. The fix is in the config the report above names, not in
+the staged change.
+`
 	}
 	return "\n" + tool.ESLint + ` exited with a configuration error, not lint findings:
 it could not load this project's config, so no staged file was linted at all.
@@ -384,12 +461,13 @@ the exit code, and neither one says the ceiling was exceeded.
 `, exit.Code)
 }
 
-// stage is one wrapped tool, the command that runs it, and the command that
+// stage is one wrapped tool, the commands that run it, and the command that
 // points at its help. It carries commands rather than arguments because the
 // stages no longer resolve the same way: react-doctor and fallow run through
 // the remote executor, ESLint runs the project's own installed binary (§03's
 // recorded exception — a flat config imports the project's own plugins and
-// framework configs, which a transient environment cannot resolve).
+// framework configs, which a transient environment cannot resolve) and may
+// need one invocation per workspace.
 type stage struct {
 	// label is what this stage is called in dharness's own output: the section
 	// header, the line naming what a failure skipped, and — through
@@ -401,9 +479,14 @@ type stage struct {
 	// still in command.Name, where it belongs, and stage.help keeps the bare
 	// tool name because the sentence it appears in is about the tool rather
 	// than about one invocation of it.
-	label   string
-	command runner.Command
-	help    runner.Command
+	label    string
+	commands []runner.Command
+	help     runner.Command
+
+	// workspaceEslint marks an ESLint stage that runs once per workspace. Its
+	// configuration-error note omits `dharness sync`, which only inspects
+	// p.Source and would be a false promise here.
+	workspaceEslint bool
 
 	// remoteTool names the package this stage resolves through the package
 	// manager's remote executor, or "" for a stage that runs a binary the
@@ -418,7 +501,9 @@ type stage struct {
 // what runs.
 func (s stage) named(label string) stage {
 	s.label = label
-	s.command.Label = label
+	for i := range s.commands {
+		s.commands[i].Label = label
+	}
 	return s
 }
 
@@ -428,7 +513,7 @@ func (s stage) named(label string) stage {
 func remoteStage(p project.Project, name string, args ...string) stage {
 	return stage{
 		label:      name,
-		command:    tool.RemoteLatest(p.PackageManager, name, p.Source, args...),
+		commands:   []runner.Command{tool.RemoteLatest(p.PackageManager, name, p.Source, args...)},
 		help:       tool.RemoteLatest(p.PackageManager, name, p.Source, "--help"),
 		remoteTool: name,
 	}
@@ -439,9 +524,9 @@ func remoteStage(p project.Project, name string, args ...string) stage {
 // exception this file's own comment names.
 func localStage(p project.Project, name, path string, args ...string) stage {
 	return stage{
-		label:   name,
-		command: tool.Installed(name, path, p.Source, args...),
-		help:    tool.Installed(name, path, p.Source, "--help"),
+		label:    name,
+		commands: []runner.Command{tool.Installed(name, path, p.Source, args...)},
+		help:     tool.Installed(name, path, p.Source, "--help"),
 	}
 }
 

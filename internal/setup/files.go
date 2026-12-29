@@ -365,6 +365,25 @@ func eslintLegacyConfig(source string) string {
 	return firstExisting(source, eslintLegacyConfigNames)
 }
 
+// HasFlatESLintConfig reports whether dir or a directory above it, up to root,
+// holds the flat config ESLint would find when run from dir.
+//
+// A workspace can install ESLint and have none: a shared config package only
+// depends on it. A legacy config does not count, because the gate passes
+// --no-warn-ignored and ESLint refuses that flag outside flat config. Running
+// either one exits 2 and blocks a commit over a file nothing linted.
+func HasFlatESLintConfig(dir, root string) bool {
+	root = filepath.Clean(root)
+	for current := filepath.Clean(dir); ; current = filepath.Dir(current) {
+		if eslintFlatConfig(current) != "" || eslintTypeScriptConfig(current) != "" {
+			return true
+		}
+		if current == root || filepath.Dir(current) == current {
+			return false
+		}
+	}
+}
+
 // firstExisting names the first of names that exists directly under dir, or
 // "" when none do.
 func firstExisting(dir string, names []string) string {

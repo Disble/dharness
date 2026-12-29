@@ -1823,7 +1823,7 @@ func TestGateSeparatesAConfigErrorFromLintFindings(t *testing.T) {
 		t.Errorf("eslintConfigErrorNote() on exit 1 = %q, want nothing: that is the gate working", findings)
 	}
 
-	other := stage{command: runner.Command{Name: tool.Fallow}}
+	other := stage{commands: []runner.Command{{Name: tool.Fallow}}}
 	if note := eslintConfigErrorNote(other, &runner.ExitError{Command: tool.Fallow, Code: 2}); note != "" {
 		t.Errorf("eslintConfigErrorNote() = %q for a stage that is not ESLint, want nothing", note)
 	}

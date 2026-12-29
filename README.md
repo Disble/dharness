@@ -101,6 +101,15 @@ rolled back and no consumer source or parser is edited; the note disappears by
 itself on the next sync once ESLint parses those files. A run whose ESLint
 output cannot be read is reported as an unchecked question, never as clean.
 
+`dharness check` runs the ESLint installed in the project directory when there
+is one. Without one, each staged file is linted by the closest workspace
+install, from that workspace directory, so ESLint resolves that workspace's own
+config. The gate names the staged files it leaves out: those with no install, and
+those whose workspace has no flat config in its directory or above it up to the
+repository root. A legacy `.eslintrc` does not count, because ESLint rejects the
+flags the gate uses with one. `dharness sync` still wires its layer only into the
+project directory's config.
+
 ### Native Bun controls
 
 Detected Bun projects enable native lint, type checks, and tests by default,

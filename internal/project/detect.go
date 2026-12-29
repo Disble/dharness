@@ -237,17 +237,48 @@ func detectTestRunners(source string) []string {
 // LocalBinary returns the installed path of a project helper, when present.
 // Wrapped CLI resolution lives in internal/tool and never calls this function.
 func (p Project) LocalBinary(binary string) string {
-	if p.HasSource() {
-		base := filepath.Join(p.Source, "node_modules", ".bin", binary)
+	if !p.HasSource() {
+		return ""
+	}
+	return localBinaryIn(p.Source, binary)
+}
 
-		candidates := []string{base}
-		if runtime.GOOS == "windows" {
-			candidates = []string{base + ".cmd", base + ".exe", base}
+// LocalBinaryFor returns the closest directory at or above the directory
+// holding file (relative to Source) that installs binary, together with that
+// binary's path. The walk stops at Source, so ok is false when none does.
+//
+// Bun's isolated installs put each workspace's binaries under that workspace,
+// while Source is the directory holding the shared lockfile. Looking only at
+// Source therefore hid every workspace install.
+func (p Project) LocalBinaryFor(binary, file string) (dir, path string, ok bool) {
+	if !p.HasSource() {
+		return "", "", false
+	}
+	for current := filepath.Dir(filepath.FromSlash(file)); ; current = filepath.Dir(current) {
+		candidate := p.Source
+		if current != "." {
+			candidate = filepath.Join(p.Source, current)
 		}
-		for _, candidate := range candidates {
-			if info, err := os.Stat(candidate); err == nil && !info.IsDir() {
-				return candidate
-			}
+		if found := localBinaryIn(candidate, binary); found != "" {
+			return candidate, found, true
+		}
+		if current == "." {
+			return "", "", false
+		}
+	}
+}
+
+// localBinaryIn resolves binary under dir's node_modules/.bin, trying the
+// Windows shims before the bare name, or "" when none is installed.
+func localBinaryIn(dir, binary string) string {
+	base := filepath.Join(dir, "node_modules", ".bin", binary)
+	candidates := []string{base}
+	if runtime.GOOS == "windows" {
+		candidates = []string{base + ".cmd", base + ".exe", base}
+	}
+	for _, candidate := range candidates {
+		if info, err := os.Stat(candidate); err == nil && !info.IsDir() {
+			return candidate
 		}
 	}
 	return ""

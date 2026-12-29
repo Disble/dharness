@@ -418,3 +418,32 @@ func allowListFixture(t *testing.T, existing string) (project.Project, string) {
 	}
 	return project.Project{Root: root}, path
 }
+
+// The gate runs ESLint in a workspace only when ESLint would find a config from
+// there, and nothing above the repository belongs to the project.
+func TestHasFlatESLintConfigStopsAtTheRepository(t *testing.T) {
+	outside := t.TempDir()
+	root := filepath.Join(outside, "repo")
+	workspace := filepath.Join(root, "plugins", "app")
+	if err := os.MkdirAll(workspace, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	write := func(path string) {
+		t.Helper()
+		if err := os.WriteFile(path, nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	write(filepath.Join(outside, "eslint.config.js"))
+	if HasFlatESLintConfig(workspace, root) {
+		t.Error("a config above the repository counted")
+	}
+	write(filepath.Join(root, "eslint.config.ts"))
+	if !HasFlatESLintConfig(workspace, root) {
+		t.Error("a TypeScript flat config at the repository root did not count")
+	}
+	if HasFlatESLintConfig(t.TempDir(), root) {
+		t.Error("a directory outside the repository found a config")
+	}
+}

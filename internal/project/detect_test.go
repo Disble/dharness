@@ -306,3 +306,20 @@ func TestIsSourceFileFoldsTheExtensionCase(t *testing.T) {
 		}
 	}
 }
+
+// Without a JS project there is no directory to look in, and an empty Source
+// must not turn into the one dharness happens to run from.
+func TestLocalBinaryForNeedsAProject(t *testing.T) {
+	dir := t.TempDir()
+	t.Chdir(dir)
+	bin := filepath.Join(dir, "node_modules", ".bin")
+	if err := os.MkdirAll(bin, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(bin, "eslint"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, path, ok := (Project{}).LocalBinaryFor("eslint", "a.ts"); ok {
+		t.Errorf("LocalBinaryFor() found %s without a project", path)
+	}
+}
