@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.17.1](https://github.com/Disble/dharness/compare/v1.17.0...v1.17.1) (2026-12-29)
+
+
+### Bug Fixes
+
+* **check:** resolve bun-controls.json per workspace ([2841b2f](https://github.com/Disble/dharness/commit/2841b2f82577e4f00ef7dbe8b971f1cf11d32ccc))
+* **check:** run the ESLint a workspace installs ([11b97c6](https://github.com/Disble/dharness/commit/11b97c66d23e0d4cefb3a98e811d6883a3f5b142))
+
 ## [1.17.0](https://github.com/Disble/dharness/compare/v1.16.0...v1.17.0) (2026-12-27)
 
 
