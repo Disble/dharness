@@ -4,6 +4,8 @@ import (
 	"errors"
 	"fmt"
 	"os/exec"
+	"path"
+	"slices"
 	"strings"
 
 	"github.com/Disble/dharness/internal/runner"
@@ -176,6 +178,17 @@ func (p Project) StagedSourceFiles() ([]string, error) {
 		}
 	}
 	return scoped, nil
+}
+
+// FilesNamed lists every file in the repository with this exact name, relative
+// to Root. Untracked files count, because a file the project has just written
+// already takes effect; ignored ones do not, which leaves node_modules out.
+func (p Project) FilesNamed(name string) ([]string, error) {
+	out, err := gitOutput(p.Root, "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", "*"+name)
+	if err != nil {
+		return nil, &NotAGitRepositoryError{Dir: p.Root, Cause: err}
+	}
+	return slices.DeleteFunc(splitNUL(out), func(file string) bool { return path.Base(file) != name }), nil
 }
 
 // StagedDiff renders the index as a unified diff, in the paths the tool that

@@ -114,14 +114,37 @@ Set a selector to `false` to disable just that control:
 { "test": false }
 ```
 
+In a monorepo, a workspace can carry its own `bun-controls.json` beside its
+`package.json`. Each staged file reads every `bun-controls.json` from its own
+directory up to the repository root, and each selector is settled on its own:
+the **closest file that sets it wins**, and a selector it omits is inherited
+from the next file up, then from the default. With this file, `bun check` leaves
+one ES5 workspace alone and keeps running for the others:
+
+```json
+// plugins/word-legacy/bun-controls.json
+{ "check": false }
+```
+
+The directory you run `dharness check` from matters in two ways. It decides
+whether `bun test` runs, because tests are not scoped to files. And a workspace
+that disables `lint` or `check` disables it for its whole run, including staged
+files outside that workspace; run from any other directory, those files follow
+their own workspace, so a shared ES5 package needs a `bun-controls.json` too.
+When a workspace file turns a static control off, the gate says which file did
+it and how many staged files it left out, naming the ones from other
+workspaces. ESLint, react-doctor and fallow are not affected and still see the
+full staged change.
+
 To run none of the native controls, set `lint`, `check`, and `test` to `false`.
 Other package managers run no native Bun controls and reject any selector set
 to `true`. Package-manager routing is unchanged, including `bunx` for wrapped
 tools.
 
-`dharness sync` validates the overrides before applying setup but never
-creates or rewrites the file. The existing Husky or Lefthook job already calls
-`dharness check`; no second job is added.
+`dharness sync` validates every `bun-controls.json` in the JS project and in
+the directories above it, before applying setup but never creates or rewrites
+one. Untracked files are included; git-ignored ones are not. The existing Husky
+or Lefthook job already calls `dharness check`; no second job is added.
 
 `lint` and `check` are separate stages after local ESLint and before the remote
 checks. They run from the detected JS project directory with explicit staged

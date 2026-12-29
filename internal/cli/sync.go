@@ -28,8 +28,9 @@ import (
 func RunSync(args []string, stdout io.Writer) error {
 	flags := newFlagSet("sync", stdout, `Set this project up: apply what dharness can, then hand the rest to the
 agent. Derived from the repository as it is right now, so re-running it is
-safe and reports drift. Validates optional bun-controls.json before applying;
-"test", "lint", and "check" are enabled by default for detected Bun projects.
+safe and reports drift. Validates every optional bun-controls.json, at the
+repository root and in workspaces, before applying; "test", "lint", and "check"
+are enabled by default for detected Bun projects.
 Set a selector to false to disable it. Bun tests are off by default in projects
 that use Vitest; with managed Vitest coverage, explicit "test": true is rejected.`)
 	format := flags.String("format", "human", "output format: human or json")
@@ -58,7 +59,7 @@ that use Vitest; with managed Vitest coverage, explicit "test": true is rejected
 				"nothing to commit .dharness/ to. Run it from inside a repository.",
 			dir)
 	}
-	if _, err := setup.ReadBunControls(p); err != nil {
+	if err := setup.ValidateBunControls(p); err != nil {
 		return err
 	}
 	if !p.HasSource() {

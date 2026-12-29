@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -218,5 +219,30 @@ func TestStagedSourceFilesScopeThemselvesToTheJSProject(t *testing.T) {
 	}
 	if len(files) != 1 || files[0] != "frontend/src/a.ts" {
 		t.Errorf("StagedSourceFiles() = %v, want only the frontend path", files)
+	}
+}
+
+// Windows opens a directory under any casing, while git lists its files under
+// one. From is compared against that list, so it takes the name on disk.
+func TestDiscoverReportsWhereItRanInTheSpellingOnDisk(t *testing.T) {
+	if runtime.GOOS != "windows" {
+		t.Skip("only Windows reports the name on disk for another casing")
+	}
+	root := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(root, "plugins", "word"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(SetGitOutputForTest(func(_ string, args ...string) ([]byte, error) {
+		if args[0] == "rev-parse" {
+			return []byte(root), nil
+		}
+		return nil, nil
+	}))
+	p, err := Discover(filepath.Join(root, "Plugins", "WORD"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.From != "plugins/word" {
+		t.Errorf("From = %q, want %q", p.From, "plugins/word")
 	}
 }
